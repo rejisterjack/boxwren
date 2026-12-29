@@ -33,7 +33,7 @@ When limits and the kill switch are left on, and grants stay narrow:
 - A grant the embedder chose to issue. A read-write preopen of a home directory can read and write that directory.
 - Anything the host process can already do outside the sandbox: other threads, other files, the network stack of the process, credentials in the process environment that the embedder copies into a grant.
 - A hostile multi-tenant cloud. Software fault isolation is not a VM. An outer operating-system boundary is defense in depth and is out of scope.
-- Compilation cost. Epoch interruption applies after the module is instantiated. A malicious module can still spend CPU while Wasmtime compiles it. The module size cap is the mitigation. Compilation is not cancellable.
+- Compilation cost. The guest wall budget includes instantiation and start functions. A malicious module can still spend CPU while Wasmtime compiles it. The module size cap is the mitigation. Compilation is not cancellable.
 
 ## Residual notes
 

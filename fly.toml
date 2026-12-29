@@ -21,3 +21,10 @@ primary_region = "iad"
 [[mounts]]
   source = "boxwren_data"
   destination = "/data"
+
+[[http_service.checks]]
+  method = "GET"
+  path = "/healthz"
+  interval = "15s"
+  timeout = "3s"
+  grace_period = "15s"

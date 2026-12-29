@@ -1,0 +1,2005 @@
+[
+  {
+    "id": "BW-001",
+    "title": "Start one wall timer immediately before guest instantiation and carry it through completion",
+    "phase": "Phase 1 · Runtime",
+    "app": "boxwren",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "crates/boxwren/src/run.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren/src/wasi.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren/src/interpreters.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren/tests/ship_core.rs"
+      },
+      {
+        "action": "modify",
+        "path": "docs/ARCHITECTURE.md"
+      },
+      {
+        "action": "modify",
+        "path": "docs/THREAT_MODEL.md"
+      }
+    ],
+    "depends_on": [],
+    "acceptance_criteria": [
+      "Compile first. Use the same start instant for failures, export, component and both script paths. Never reset it after initialization.",
+      "Add looping-start and combined start/entry tests for raw and WASI. Assert timed_out, killed and fuel_exhausted stay distinct, sibling runs complete and cold interpreter compilation stays excluded.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features",
+      "cargo test --locked -p boxwren --features interpreters --lib -- --test-threads=2 && cargo test --locked -p boxwren-cli --test cli -- --test-threads=1"
+    ],
+    "estimate": "M",
+    "source_feature": "TIME-01"
+  },
+  {
+    "id": "BW-002",
+    "title": "Bound the shared event journal before allocating and avoid a final full clone",
+    "phase": "Phase 1 · Runtime",
+    "app": "boxwren",
+    "type": "fix",
+    "files": [
+      {
+        "action": "create",
+        "path": "crates/boxwren/src/journal.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren/src/lib.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren/src/run.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren/src/wasi.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren/tests/grants.rs"
+      }
+    ],
+    "depends_on": [],
+    "acceptance_criteria": [
+      "Saturate bounds without altering grant decisions. Apply the same byte budget to the raw guest slice before converting to a string. Preserve the existing Report fields.",
+      "Retain up to 1024 events, 1 KiB UTF-8 per target and 64 KiB total target bytes. Transfer events on completion, add one schema-v1 warning on truncation and continue enforcing decisions.",
+      "Test exact boundaries, invalid UTF-8, long paths, high counts, env name-only recording, socket denials and report serialization.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features"
+    ],
+    "estimate": "M",
+    "source_feature": "SANDBOX-01, inferred Resource use and cleanup"
+  },
+  {
+    "id": "BW-003",
+    "title": "Record observable Preview 2 filesystem decisions in the same journal",
+    "phase": "Phase 1 · Runtime",
+    "app": "boxwren",
+    "type": "feature",
+    "files": [
+      {
+        "action": "modify",
+        "path": "crates/boxwren/src/wasi.rs"
+      },
+      {
+        "action": "create",
+        "path": "crates/boxwren/src/wasi_p2_fs.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren/tests/grants.rs"
+      },
+      {
+        "action": "modify",
+        "path": "tests/guests-p2/Cargo.toml"
+      },
+      {
+        "action": "create",
+        "path": "tests/guests-p2/src/fs.rs"
+      },
+      {
+        "action": "modify",
+        "path": "docs/ARCHITECTURE.md"
+      }
+    ],
+    "depends_on": [
+      "BW-002"
+    ],
+    "acceptance_criteria": [
+      "Delegate filesystem descriptor path operations to the current WASI host including both paths for rename and link. Preserve errors and permission checks. Never invent events for guest-side failures.",
+      "Test direct open, traversal, rename, write to a read-only mount, permitted read and journal limits. Existing network tests still pass.",
+      "cargo fmt --manifest-path tests/guests-p2/Cargo.toml --check && cargo build --manifest-path tests/guests-p2/Cargo.toml --target wasm32-wasip2 --release",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features"
+    ],
+    "estimate": "L",
+    "source_feature": "SANDBOX-01"
+  },
+  {
+    "id": "BW-004",
+    "title": "Evict least recently used compiled modules under count and input-byte budgets",
+    "phase": "Phase 1 · Runtime",
+    "app": "boxwren",
+    "type": "chore",
+    "files": [
+      {
+        "action": "modify",
+        "path": "crates/boxwren/src/engine.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren/tests/ship_core.rs"
+      },
+      {
+        "action": "modify",
+        "path": "docs/ARCHITECTURE.md"
+      }
+    ],
+    "depends_on": [],
+    "acceptance_criteria": [
+      "Bound each engine to 64 cached modules and 64 MiB of retained source bytes. Confirm byte equality on hits, compile outside the lock and avoid duplicate insertions. Components remain uncached.",
+      "Test promotion, eviction, oversized bypass with small test budgets, concurrent reuse and execution after eviction. Distinguish source budget from native memory usage.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features"
+    ],
+    "estimate": "M",
+    "source_feature": "inferred Resource use and cleanup"
+  },
+  {
+    "id": "BW-005",
+    "title": "Exercise isolation, bounded journals and interruption across guest types",
+    "phase": "Phase 1 · Runtime",
+    "app": "boxwren",
+    "type": "test",
+    "files": [
+      {
+        "action": "modify",
+        "path": "crates/boxwren/tests/fuzz_smoke.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren/tests/ship_core.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren/tests/grants.rs"
+      },
+      {
+        "action": "create",
+        "path": "tests/guests/src/start_loop.wat"
+      }
+    ],
+    "depends_on": [
+      "BW-001",
+      "BW-002",
+      "BW-003",
+      "BW-004"
+    ],
+    "acceptance_criteria": [
+      "Add deterministic startup, malformed component and simultaneous-run cases. Assert no panic, bounded reports and per-run classification. Keep extended fuzz opt-in and run it on release candidates.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features",
+      "cargo test --locked -p boxwren --features interpreters --lib -- --test-threads=2 && cargo test --locked -p boxwren-cli --test cli -- --test-threads=1",
+      "cargo test --locked -p boxwren --test fuzz_smoke --release && BOXWREN_FUZZ_ITERS=10000 cargo test --locked -p boxwren --test fuzz_smoke --release -- --ignored"
+    ],
+    "estimate": "M",
+    "source_feature": "TIME-01, SANDBOX-01, inferred Testing"
+  },
+  {
+    "id": "BW-006",
+    "title": "Pass one kill handle through both script runners",
+    "phase": "Phase 2 · CLI and SDKs",
+    "app": "boxwren-cli",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "crates/boxwren/src/interpreters.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren-cli/src/main.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren-cli/tests/cli.rs"
+      }
+    ],
+    "depends_on": [
+      "BW-001"
+    ],
+    "acceptance_criteria": [
+      "Add handle-taking Python and JS file helpers. Keep current helpers as wrappers, reject foreign handles, forward the registered handle and emit readiness after handler installation.",
+      "Run real looping scripts with ample fuel, send SIGINT after readiness, assert killed and exit 1 before timeout. Also test normal completion and disabled feature builds.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features",
+      "cargo test --locked -p boxwren --features interpreters --lib -- --test-threads=2 && cargo test --locked -p boxwren-cli --test cli -- --test-threads=1"
+    ],
+    "estimate": "M",
+    "source_feature": "SIG-01, inferred Testing"
+  },
+  {
+    "id": "BW-007",
+    "title": "Unify script grant validation, WASI setup and journaling",
+    "phase": "Phase 2 · CLI and SDKs",
+    "app": "boxwren",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "crates/boxwren/src/interpreters.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren/src/wasi.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren-cli/src/main.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren-cli/tests/cli.rs"
+      },
+      {
+        "action": "modify",
+        "path": "guests/interpreters/README.md"
+      }
+    ],
+    "depends_on": [
+      "BW-002",
+      "BW-006"
+    ],
+    "acceptance_criteria": [
+      "Use the common Preview 1 path and environment hooks with MicroPython stubs. Apply common network policy without adding host sockets. Warn when a guest lacks connect imports. Remove QuickJS temporary files on all exits.",
+      "Test explicit and absent environment, read-only and writable mounts, denied opens, missing grants, network limitations and cleanup for both script languages.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features",
+      "cargo test --locked -p boxwren --features interpreters --lib -- --test-threads=2 && cargo test --locked -p boxwren-cli --test cli -- --test-threads=1"
+    ],
+    "estimate": "L",
+    "source_feature": "CLI-04, inferred Testing"
+  },
+  {
+    "id": "BW-008",
+    "title": "Ship both interpreters in the published Rust crate",
+    "phase": "Phase 2 · CLI and SDKs",
+    "app": "boxwren",
+    "type": "chore",
+    "files": [
+      {
+        "action": "modify",
+        "path": "crates/boxwren/Cargo.toml"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren/src/interpreters.rs"
+      },
+      {
+        "action": "modify",
+        "path": "guests/interpreters/README.md"
+      },
+      {
+        "action": "create",
+        "path": "crates/boxwren/guests/micropython-wasi.wasm"
+      },
+      {
+        "action": "create",
+        "path": "crates/boxwren/guests/qjs-wasi.wasm"
+      },
+      {
+        "action": "create",
+        "path": "tests/package_consumer.py"
+      },
+      {
+        "action": "modify",
+        "path": "guests/interpreters/micropython-wasi.wasm"
+      },
+      {
+        "action": "modify",
+        "path": "guests/interpreters/qjs-wasi.wasm"
+      }
+    ],
+    "depends_on": [
+      "BW-007"
+    ],
+    "acceptance_criteria": [
+      "Treat modifications to both original guest files as relocation to the create paths. Verify packaged bytes equal the original tracked assets.",
+      "Move pinned assets from guests/interpreters into the crate with unchanged bytes and provenance. Update include paths and refresh instructions. Keep default feature off.",
+      "From the unpacked package build a temporary consumer twice, with and without interpreters, and run Python and JS hello cases with the feature enabled.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features",
+      "cargo test --locked -p boxwren --features interpreters --lib -- --test-threads=2 && cargo test --locked -p boxwren-cli --test cli -- --test-threads=1",
+      "cargo package --locked -p boxwren --allow-dirty && python3 tests/package_consumer.py"
+    ],
+    "estimate": "M",
+    "source_feature": "inferred Documentation and packaging"
+  },
+  {
+    "id": "BW-009",
+    "title": "Publish C declarations and exercise native ownership from Go and C",
+    "phase": "Phase 2 · CLI and SDKs",
+    "app": "boxwren-ffi",
+    "type": "chore",
+    "files": [
+      {
+        "action": "create",
+        "path": "crates/boxwren-ffi/include/boxwren.h"
+      },
+      {
+        "action": "create",
+        "path": "crates/boxwren-ffi/tests/consumer.c"
+      },
+      {
+        "action": "modify",
+        "path": "bindings/go/boxwren.go"
+      },
+      {
+        "action": "modify",
+        "path": "bindings/go/boxwren_test.go"
+      },
+      {
+        "action": "modify",
+        "path": "bindings/go/README.md"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren-ffi/src/lib.rs"
+      }
+    ],
+    "depends_on": [
+      "BW-006"
+    ],
+    "acceptance_criteria": [
+      "Copy the standalone public header with a released FFI library. Keep cgo declarations usable from a downloaded Go submodule without a sibling crate, and test for drift by comparing signatures against the header.",
+      "Provide one C-compatible header for the existing symbols, keep the cgo preamble aligned, document native library loading and guard invalid arguments consistently.",
+      "Compile and run the C consumer and Go tests for success, rejected grant, null handling, kill and freeing strings and handles.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features",
+      "cargo build --locked -p boxwren-ffi --release && (cd bindings/go && test -z \"$(gofmt -l *.go)\" && go vet ./... && go build ./... && go test -race ./...)",
+      "cc -Icrates/boxwren-ffi/include crates/boxwren-ffi/tests/consumer.c -Ltarget/release -Wl,-rpath,$PWD/target/release -lboxwren_ffi -o target/ffi-check && target/ffi-check"
+    ],
+    "estimate": "M",
+    "source_feature": "inferred Testing, inferred Documentation and packaging"
+  },
+  {
+    "id": "BW-010",
+    "title": "Check the public Python module, GIL release and report compatibility",
+    "phase": "Phase 2 · CLI and SDKs",
+    "app": "boxwren-py",
+    "type": "test",
+    "files": [
+      {
+        "action": "create",
+        "path": "crates/boxwren-py/tests/test_consumer.py"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren-py/README.md"
+      },
+      {
+        "action": "modify",
+        "path": "README.md"
+      }
+    ],
+    "depends_on": [
+      "BW-005",
+      "BW-007",
+      "BW-008"
+    ],
+    "acceptance_criteria": [
+      "Run against both the local extension and an isolated wheel install.",
+      "Pass kill explicitly in documentation, use boxwren_py.Engine and schema-v1 status.kind.",
+      "Test import, return value 4, grant failure, two Python threads cancelling one loop and a surviving sibling. Run on Python 3.12 and 3.13 in isolated environments.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features",
+      "cd crates/boxwren-py && maturin develop --features extension-module && python -m unittest discover -s tests",
+      "cd crates/boxwren-py && maturin build --release --features extension-module --out \"$WHEEL_DIR\" && \"$WHEEL_PYTHON\" -m pip install --no-deps \"$WHEEL_DIR\"/*.whl && \"$WHEEL_PYTHON\" -m unittest discover -s tests"
+    ],
+    "estimate": "M",
+    "source_feature": "inferred Testing, inferred Documentation and packaging"
+  },
+  {
+    "id": "BW-011",
+    "title": "Make lint and test typechecking reproducible before backend work",
+    "phase": "Phase 3 · HTTP services",
+    "app": "web",
+    "type": "infra",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/package.json"
+      },
+      {
+        "action": "modify",
+        "path": "web/package-lock.json"
+      },
+      {
+        "action": "modify",
+        "path": "web/tsconfig.json"
+      },
+      {
+        "action": "create",
+        "path": "web/tsconfig.tests.json"
+      },
+      {
+        "action": "create",
+        "path": "web/eslint.config.mjs"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/smoke.test.mjs"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/harness.mjs"
+      }
+    ],
+    "depends_on": [],
+    "acceptance_criteria": [
+      "Configure TypeScript execution for all existing and new tests, including extensionless module resolution. Use scripts test:api and test:e2e only once introduced.",
+      "Use ESLint with the Next-compatible preset, add typecheck for app and TS tests with no emit, preserve npm test and add test:api to boot Next against a disposable Neon database. Require a test-only URL and refuse the production URL.",
+      "Clean Node 22 install has no interactive setup. Smoke test hits health, asserts boot failure without a URL and cleans up the process.",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api"
+    ],
+    "estimate": "M",
+    "source_feature": "inferred Testing, inferred CI/CD and build integrity"
+  },
+  {
+    "id": "BW-012",
+    "title": "Make SQLite account operations and last-key removal atomic",
+    "phase": "Phase 3 · HTTP services",
+    "app": "boxwren-server",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "crates/boxwren-server/src/db.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren-server/src/main.rs"
+      }
+    ],
+    "depends_on": [],
+    "acceptance_criteria": [
+      "Use immediate transactions for initial account and key creation, account deletion, and ownership check, remaining-key check and revoke. Keep one connection guard through commit. Return 404 for non-owners and 400 for the last key.",
+      "Inject failures between writes. Race independent requests to revoke two keys. Expect exactly one 204 and a surviving authenticating key. Preserve existing rows on upgrade.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features"
+    ],
+    "estimate": "M",
+    "source_feature": "AUTH-06, inferred Data integrity and execution errors"
+  },
+  {
+    "id": "BW-013",
+    "title": "Serialize all Neon key mutations per account",
+    "phase": "Phase 3 · HTTP services",
+    "app": "web-api",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/db/schema.sql"
+      },
+      {
+        "action": "create",
+        "path": "web/db/migrations/001_key_mutations.sql"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/keys/[id]/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/keys/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/me/route.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/key-race.test.mjs"
+      }
+    ],
+    "depends_on": [
+      "BW-011"
+    ],
+    "acceptance_criteria": [
+      "Fresh schema and additive migration must yield equivalent functions and constraints. Roll back app first, keep compatible functions until drained.",
+      "Apply idempotent PostgreSQL functions first. Lock the account row then count and delete in separate statements in one transaction. Use the same lock order for issuance and deletion. Preserve 204, 400 and 404 semantics.",
+      "Run the migration twice, race two different revokes, issuance, duplicate revoke and account deletion on independent connections. Assert no orphan or lockout.",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api"
+    ],
+    "estimate": "M",
+    "source_feature": "AUTH-06, inferred Data integrity and execution errors, inferred Testing"
+  },
+  {
+    "id": "BW-014",
+    "title": "Validate run bodies and normalize resource limits before policy or execution",
+    "phase": "Phase 3 · HTTP services",
+    "app": "web-api",
+    "type": "fix",
+    "files": [
+      {
+        "action": "create",
+        "path": "web/lib/validation.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/hosted-command.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/run.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/runs/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/run.test.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/run.test.mjs"
+      }
+    ],
+    "depends_on": [
+      "BW-011"
+    ],
+    "acceptance_criteria": [
+      "Reject null, wrong types, invalid entry, malformed base64, missing or empty module and NUL argv with 400. Preserve base64 precedence and the separator. Default numbers below one, floor and cap larger finite numbers. Ignore public grants and reject wait=false.",
+      "Test fractions, integer boundaries, malformed inputs, flag-like argv, 64/65 arguments and 32 MiB at helper level. No admission, child or run insert after failed validation.",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api"
+    ],
+    "estimate": "M",
+    "source_feature": "SEC-03, inferred Validation and error disclosure"
+  },
+  {
+    "id": "BW-015",
+    "title": "Validate account and key input and normalize safe HTTP failures",
+    "phase": "Phase 3 · HTTP services",
+    "app": "web-api",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/lib/validation.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/email.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/api.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/accounts/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/keys/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/keys/[id]/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/me/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/runs/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/runs/[id]/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/runs/[id]/kill/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/email.test.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/errors.test.mjs"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/run.ts"
+      }
+    ],
+    "depends_on": [
+      "BW-013",
+      "BW-014"
+    ],
+    "acceptance_criteria": [
+      "Use trimmed lowercase email, one internal @, no whitespace, max 320 UTF-8 bytes and trimmed key name 1–80 bytes. Reject wrong shapes before trim. Preserve plain text errors, attach request IDs, never return database, CLI or provider details.",
+      "Test multibyte boundaries, null and numeric fields, conflicts, bad auth and thrown dependencies. Assert safe error bodies and no secret logs.",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api"
+    ],
+    "estimate": "M",
+    "source_feature": "inferred Validation and error disclosure"
+  },
+  {
+    "id": "BW-016",
+    "title": "Match account validation and safe error responses in Axum",
+    "phase": "Phase 3 · HTTP services",
+    "app": "boxwren-server",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "crates/boxwren-server/src/main.rs"
+      },
+      {
+        "action": "create",
+        "path": "crates/boxwren-server/src/validation.rs"
+      },
+      {
+        "action": "create",
+        "path": "crates/boxwren-server/src/errors.rs"
+      }
+    ],
+    "depends_on": [
+      "BW-012"
+    ],
+    "acceptance_criteria": [
+      "Map invalid JSON/object types to 400, use the same UTF-8 limits and email rules, preserve existing valid API keys and map DB failures to generic 500 with a request ID.",
+      "Exercise Unicode limits, duplicate signup, malformed JSON and disk errors. Preserve typed owner, rate and authorization responses.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features"
+    ],
+    "estimate": "M",
+    "source_feature": "inferred Validation and error disclosure"
+  },
+  {
+    "id": "BW-017",
+    "title": "Restrict non-loopback enrollment and grant authority",
+    "phase": "Phase 3 · HTTP services",
+    "app": "boxwren-server",
+    "type": "feature",
+    "files": [
+      {
+        "action": "modify",
+        "path": "crates/boxwren-server/src/main.rs"
+      },
+      {
+        "action": "create",
+        "path": "crates/boxwren-server/src/access.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren-server/src/policy.rs"
+      },
+      {
+        "action": "modify",
+        "path": "docs/HOSTED.md"
+      },
+      {
+        "action": "modify",
+        "path": "docs/THREAT_MODEL.md"
+      }
+    ],
+    "depends_on": [
+      "BW-016"
+    ],
+    "acceptance_criteria": [
+      "Keep local trusted defaults on loopback only. Use the resolved bind address after PORT. On exposed binds require operator enrollment authorization via X-Boxwren-Enrollment and BOXWREN_ENROLLMENT_TOKEN, reject all dir, env and network grants before resolving them, and cap resources at library defaults. Keep authenticated local kill. No browser-embedded operator secret.",
+      "Test bind override, missing and invalid enrollment credential, unauthorized grants, oversized limits and unchanged loopback behavior.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features"
+    ],
+    "estimate": "L",
+    "source_feature": "inferred Self-host trust boundary"
+  },
+  {
+    "id": "BW-018",
+    "title": "Make run insertion, concurrency, completion and cleanup reliable",
+    "phase": "Phase 3 · HTTP services",
+    "app": "boxwren-server",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "crates/boxwren-server/src/main.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren-server/src/db.rs"
+      },
+      {
+        "action": "create",
+        "path": "crates/boxwren-server/src/execution.rs"
+      }
+    ],
+    "depends_on": [
+      "BW-012",
+      "BW-016"
+    ],
+    "acceptance_criteria": [
+      "Acquire one of four worker slots or return 429. Insert before registering the kill handle. Use a single supervised task for wait and async, drop handles and permits even on cancellation or panic. Retry terminal writes twice, log persistent failures and mark stale running rows rejected on startup.",
+      "Test disconnect, failed insert, panic, failed update, restart reconciliation, account deletion and rejection of cross-owner kills.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features"
+    ],
+    "estimate": "L",
+    "source_feature": "inferred Resource use and cleanup, inferred Data integrity and execution errors"
+  },
+  {
+    "id": "BW-019",
+    "title": "Bound CLI process output and prune expired rate buckets",
+    "phase": "Phase 3 · HTTP services",
+    "app": "web-api",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/lib/cli.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/demo.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/run.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/api.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/db/schema.sql"
+      },
+      {
+        "action": "create",
+        "path": "web/db/migrations/002_rate_retention.sql"
+      },
+      {
+        "action": "create",
+        "path": "web/lib/process.test.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/rate.test.mjs"
+      }
+    ],
+    "depends_on": [
+      "BW-013",
+      "BW-014",
+      "BW-015"
+    ],
+    "acceptance_criteria": [
+      "Share process-slot and output limits across run and demo. Preserve historical API keys and reports.",
+      "Share child supervision across normal and interrupt paths. Enforce four children per process, 16 MiB stdout and 64 KiB stderr, hard-stop and clean temporary data on timeout, abort or overflow. Cap total demo retry duration. Add a time index and bounded opportunistic deletion of counters older than 24 hours.",
+      "Verify large valid escaped output, overflow, hung child, concurrent admission and quota reset without deleting active counters. No automatic report deletion.",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api"
+    ],
+    "estimate": "M",
+    "source_feature": "inferred Resource use and cleanup"
+  },
+  {
+    "id": "BW-020",
+    "title": "Bound Keywarden calls on both hosts and reject unavailable policy safely",
+    "phase": "Phase 3 · HTTP services",
+    "app": "services",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "crates/boxwren-server/src/policy.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren-server/src/main.rs"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/runs/route.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/lib/policy.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/policy.test.mjs"
+      },
+      {
+        "action": "modify",
+        "path": "docs/INTEGRATIONS.md"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/run.ts"
+      }
+    ],
+    "depends_on": [
+      "BW-014",
+      "BW-015",
+      "BW-016",
+      "BW-017",
+      "BW-018",
+      "BW-019"
+    ],
+    "acceptance_criteria": [
+      "Validate and authorize first. Skip an unset URL. Use a one-second deadline, 403 on explicit denial and 503 on timeout or transport failure. Cap web child time at the lesser of 12 seconds and remaining request time minus two seconds.",
+      "Test allow, deny, slow, offline and empty configuration on both services. No denied run starts or persists. Do not forward upstream body text.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api"
+    ],
+    "estimate": "M",
+    "source_feature": "inferred External policy"
+  },
+  {
+    "id": "BW-021",
+    "title": "Expose active credential identity and live-run capability on both services",
+    "phase": "Phase 3 · HTTP services",
+    "app": "services",
+    "type": "feature",
+    "files": [
+      {
+        "action": "modify",
+        "path": "crates/boxwren-server/src/db.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren-server/src/main.rs"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/api.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/me/route.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/me.test.mjs"
+      },
+      {
+        "action": "modify",
+        "path": "docs/HOSTED.md"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/keys/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/db.ts"
+      }
+    ],
+    "depends_on": [
+      "BW-012",
+      "BW-013",
+      "BW-015",
+      "BW-016",
+      "BW-018"
+    ],
+    "acceptance_criteria": [
+      "Return the authenticated key ID so a client can verify same-account rotation. Keep last-key protection on every mutation path.",
+      "Add optional active_key_id and capabilities.live_kill to GET /v1/me, true only in Axum. Keep id and email. Retain existing account-wide keys until revocation, no automatic expiry. Document rotation, lost-key handling and local recovery via operator verification.",
+      "Assert no hash or raw credential in responses. Test two keys, revoked token, valid owners and absence of capability fallback for older clients.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api"
+    ],
+    "estimate": "M",
+    "source_feature": "DEF-05, inferred Auth and account recovery"
+  },
+  {
+    "id": "BW-022",
+    "title": "Separate readiness from liveness and instrument both hosts",
+    "phase": "Phase 3 · HTTP services",
+    "app": "services",
+    "type": "infra",
+    "files": [
+      {
+        "action": "modify",
+        "path": "crates/boxwren-server/src/main.rs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren-server/src/db.rs"
+      },
+      {
+        "action": "create",
+        "path": "web/app/readyz/route.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/lib/telemetry.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/cli.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/run.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/runs/route.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/readiness.test.mjs"
+      },
+      {
+        "action": "modify",
+        "path": "web/next.config.mjs"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren-server/src/policy.rs"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/policy.ts"
+      }
+    ],
+    "depends_on": [
+      "BW-018",
+      "BW-019",
+      "BW-020"
+    ],
+    "acceptance_criteria": [
+      "Keep /healthz static. Add /readyz with a one-second DB check plus engine or executable readiness, returning generic 200 or 503. Emit structured timings, status, queue pressure, policy and persistence failure counters through logs. No credentials or payloads.",
+      "Fail each dependency in isolation, verify healthy liveness and failed readiness, trace correlation and redacted logs.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api"
+    ],
+    "estimate": "M",
+    "source_feature": "inferred Observability and operations"
+  },
+  {
+    "id": "BW-023",
+    "title": "Reconcile the common OpenAPI contract and test both HTTP implementations",
+    "phase": "Phase 3 · HTTP services",
+    "app": "services",
+    "type": "test",
+    "files": [
+      {
+        "action": "modify",
+        "path": "docs/openapi.yaml"
+      },
+      {
+        "action": "modify",
+        "path": "docs/HOSTED.md"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/contract.test.mjs"
+      },
+      {
+        "action": "modify",
+        "path": "web/tests/api/harness.mjs"
+      },
+      {
+        "action": "modify",
+        "path": "web/package.json"
+      },
+      {
+        "action": "modify",
+        "path": "web/package-lock.json"
+      }
+    ],
+    "depends_on": [
+      "BW-013",
+      "BW-014",
+      "BW-015",
+      "BW-016",
+      "BW-017",
+      "BW-018",
+      "BW-019",
+      "BW-020",
+      "BW-021",
+      "BW-022"
+    ],
+    "acceptance_criteria": [
+      "Use disposable PostgreSQL/Neon and SQLite endpoints, stub credentials and no production network calls. Keep optional operations excluded from the default capability profile.",
+      "Add anyOf module input requirements, document precedence, capabilities, enrollment, readiness, 400/401/403/404/409/429/503 where applicable, and reserve demo for the Next server. Validate spec and compare registered methods for both hosts.",
+      "Run shared create, key, revoke, list, fetch, live and refused kill, invalid input, quota and isolation cases against isolated databases. Extend the demo portion in Phase 4.",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api"
+    ],
+    "estimate": "M",
+    "source_feature": "GAP-03, inferred Testing"
+  },
+  {
+    "id": "BW-024",
+    "title": "Verify release binaries and trace run, demo and readiness handlers",
+    "phase": "Phase 4 · Web experience",
+    "app": "web",
+    "type": "infra",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/scripts/fetch-boxwren.mjs"
+      },
+      {
+        "action": "create",
+        "path": "web/scripts/cli-assets.json"
+      },
+      {
+        "action": "modify",
+        "path": "web/next.config.mjs"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/cli.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/bundle.test.mjs"
+      }
+    ],
+    "depends_on": [
+      "BW-011",
+      "BW-019",
+      "BW-022"
+    ],
+    "acceptance_criteria": [
+      "Pin SHA-256 per version and target using independently verified assets. Verify before chmod and atomic rename, reject unpinned versions and unsupported targets. Select Darwin arm64 or Linux x64 explicitly. Trace /readyz, /v1/demo and /v1/runs and share one staging promise, clearing failed copies.",
+      "Exercise bad digest, partial download, concurrent first use and unsupported platform. Check production trace manifests and execute both routes in isolated bundle smoke tests.",
+      "cargo build --locked -p boxwren-server --release",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api"
+    ],
+    "estimate": "M",
+    "source_feature": "WEB-02, inferred CI/CD and build integrity"
+  },
+  {
+    "id": "BW-025",
+    "title": "Return controlled demo errors and bind actions to scenarios",
+    "phase": "Phase 4 · Web experience",
+    "app": "web-api",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/app/v1/demo/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/demo.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/validation.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/demo.test.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/demo.test.mjs"
+      },
+      {
+        "action": "modify",
+        "path": "web/tests/api/contract.test.mjs"
+      },
+      {
+        "action": "modify",
+        "path": "docs/openapi.yaml"
+      }
+    ],
+    "depends_on": [
+      "BW-015",
+      "BW-019",
+      "BW-023",
+      "BW-024"
+    ],
+    "acceptance_criteria": [
+      "Reject non-objects, wrong types, unknown scenarios and unsupported actions before spawning. Default omitted action to run. Accept kill only for loop. Preserve 30/minute gate, generic 503 and safe cleanup.",
+      "Test invalid JSON, null, numeric scenario, all four real CLI scenarios, kill handshake, timeout, 429 and missing binary. No internal messages in responses.",
+      "cargo build --locked -p boxwren-server --release",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api"
+    ],
+    "estimate": "M",
+    "source_feature": "API-03, inferred Validation and error disclosure, inferred Testing"
+  },
+  {
+    "id": "BW-026",
+    "title": "Replace unsupported quickstarts with tested public API examples",
+    "phase": "Phase 4 · Web experience",
+    "app": "web",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/app/components/InstallTabs.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/components/BentoFeatures.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/page.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "README.md"
+      },
+      {
+        "action": "modify",
+        "path": "bindings/go/README.md"
+      },
+      {
+        "action": "modify",
+        "path": "crates/boxwren-py/README.md"
+      },
+      {
+        "action": "create",
+        "path": "web/lib/examples.ts"
+      },
+      {
+        "action": "create",
+        "path": "tests/check_examples.py"
+      }
+    ],
+    "depends_on": [
+      "BW-008",
+      "BW-009",
+      "BW-010",
+      "BW-011"
+    ],
+    "acceptance_criteria": [
+      "Use a temporary Python virtual environment, Go native linking path and isolated Rust consumer. Copy the Go instructions from a checkout until nested tags exist.",
+      "Use one self-contained add guest and actual Rust RunRequest, Python Engine.execute with status.kind and Go New/Execute JSON signatures. Replace installer pipe with release instructions. Require checkout and local FFI for Go until a submodule release is verified. Remove unsupported framework and header claims.",
+      "python3 tests/check_examples.py",
+      "cargo package --locked -p boxwren --allow-dirty && python3 tests/package_consumer.py",
+      "cargo build --locked -p boxwren-ffi --release && (cd bindings/go && test -z \"$(gofmt -l *.go)\" && go vet ./... && go build ./... && go test -race ./...)",
+      "cd crates/boxwren-py && maturin develop --features extension-module && python -m unittest discover -s tests",
+      "Extract displayed snippets and run from clean consumers, verify return 4 and test actual CLI flags. Correct sample cancellation and copy text.",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build"
+    ],
+    "estimate": "M",
+    "source_feature": "GUIDE-01, inferred Documentation and packaging"
+  },
+  {
+    "id": "BW-027",
+    "title": "Publish reproducible warm, cold and Docker commands",
+    "phase": "Phase 4 · Web experience",
+    "app": "web",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/app/components/BenchmarkChart.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/page.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "docs/BENCHMARKS.md"
+      },
+      {
+        "action": "create",
+        "path": "tests/guests/clean.wat"
+      }
+    ],
+    "depends_on": [
+      "BW-011"
+    ],
+    "acceptance_criteria": [
+      "Check the displayed commands against a clean checkout. Repeat each case and report the run count, units and observed variation. Separate Docker image pulls from measured startup.",
+      "Use the real startup example and a minimal _start WAT for cold CLI. Remove unsupported cloud, multiplier and deterministic claims. Identify measured operations, host, historical date and samples.",
+      "cargo run -p boxwren --release --example startup && cargo build -p boxwren-cli --release && target/release/boxwren run tests/guests/clean.wat --report json && docker run --rm alpine:3.20 true",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build"
+    ],
+    "estimate": "S",
+    "source_feature": "GUIDE-02, inferred Documentation and packaging"
+  },
+  {
+    "id": "BW-028",
+    "title": "Add production browser and accessibility coverage",
+    "phase": "Phase 4 · Web experience",
+    "app": "web",
+    "type": "test",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/package.json"
+      },
+      {
+        "action": "modify",
+        "path": "web/package-lock.json"
+      },
+      {
+        "action": "create",
+        "path": "web/playwright.config.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/e2e/base.spec.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/e2e/fixtures.ts"
+      }
+    ],
+    "depends_on": [
+      "BW-011",
+      "BW-023",
+      "BW-024",
+      "BW-025"
+    ],
+    "acceptance_criteria": [
+      "Add Playwright and axe, define test:e2e, provision isolated Next and Axum endpoints with ephemeral test data. Use deterministic policy stubs and no live credentials.",
+      "Run keyboard, focus, desktop and 360px mobile checks on home and dashboard. Fail on unhandled page errors, serious accessibility findings or leaked fixtures.",
+      "Validate the Playwright configuration and fixtures in the no-emit check. Use the isolated test database and shut down both child servers even when assertions fail.",
+      "cargo build --locked -p boxwren-server --release",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:e2e"
+    ],
+    "estimate": "M",
+    "source_feature": "inferred Testing"
+  },
+  {
+    "id": "BW-029",
+    "title": "Make hero actions and displayed payloads match real execution",
+    "phase": "Phase 4 · Web experience",
+    "app": "web",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/app/components/HeroSandbox.tsx"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/e2e/hero.spec.ts"
+      }
+    ],
+    "depends_on": [
+      "BW-025",
+      "BW-028"
+    ],
+    "acceptance_criteria": [
+      "Use actual 127.0.0.1:1 and 2+2 examples. Show a separate Run kill example action only for loop, freeze selection during request and ignore stale responses.",
+      "Verify secret path, network decision, return 4, timeout, killed, report/JSON agreement, retry, 429 and 503.",
+      "cargo build --locked -p boxwren-server --release",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:e2e"
+    ],
+    "estimate": "S",
+    "source_feature": "UI-02"
+  },
+  {
+    "id": "BW-030",
+    "title": "Validate dashboard credentials and recover failed actions",
+    "phase": "Phase 4 · Web experience",
+    "app": "web",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/app/dashboard/page.tsx"
+      },
+      {
+        "action": "create",
+        "path": "web/lib/dashboard-client.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/e2e/dashboard.spec.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/privacy/page.tsx"
+      }
+    ],
+    "depends_on": [
+      "BW-021",
+      "BW-023",
+      "BW-028"
+    ],
+    "acceptance_criteria": [
+      "Validate /me before persisting a pasted key. Clear revoked state on 401 and synchronize sign-out across tabs. Require a validated replacement before revoking the active key. Replace scoped-key copy. Disable duplicate actions, catch transport and clipboard errors and cancel stale refreshes.",
+      "Verify bad paste preserves the previous account, rotation, double submits, sign-out, deletion, network failure and correct report selection under reordered responses.",
+      "cargo build --locked -p boxwren-server --release",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:e2e"
+    ],
+    "estimate": "L",
+    "source_feature": "UI-04, inferred Auth and account recovery"
+  },
+  {
+    "id": "BW-031",
+    "title": "Add safe root render recovery",
+    "phase": "Phase 4 · Web experience",
+    "app": "web",
+    "type": "fix",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/app/error.tsx"
+      },
+      {
+        "action": "create",
+        "path": "web/app/global-error.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/globals.css"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/e2e/errors.spec.ts"
+      }
+    ],
+    "depends_on": [
+      "BW-028"
+    ],
+    "acceptance_criteria": [
+      "Provide a self-contained html/body global boundary with retry and home. Keep the segment boundary and omit thrown messages. Inject errors only in an isolated test build.",
+      "Check root and route failure, recovery, keyboard focus and secret redaction. Existing 404 stays intact.",
+      "cargo build --locked -p boxwren-server --release",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:e2e"
+    ],
+    "estimate": "S",
+    "source_feature": "GAP-02"
+  },
+  {
+    "id": "BW-032",
+    "title": "Diagnose and restore the disabled public origin using the last known-good deployment",
+    "phase": "Final phase · Delivery",
+    "app": "operations",
+    "type": "infra",
+    "files": [
+      {
+        "action": "modify",
+        "path": "docs/HOSTED.md"
+      },
+      {
+        "action": "create",
+        "path": "docs/OPERATIONS.md"
+      }
+    ],
+    "depends_on": [],
+    "acceptance_criteria": [
+      "Add the three-URL smoke procedure and a recording template to the runbook. Recheck status, body and deployment identifier after any provider action.",
+      "Identify the project, domain mapping, provider restriction and actual deployment SHA. Record the reason. Restore the last authorized healthy deployment after the provider restriction is cleared. Any paid or account-level remediation requires owner authorization. Never redirect the public origin to the grant-capable server.",
+      "Record exact HTTP 200 for the homepage, dashboard and health endpoint, with body ok for health. Keep blocked until proven. No billing cause assumed.",
+      "git diff --check",
+      "curl -fsS --max-time 12 -o /dev/null -w '%{http_code}\\n' https://boxwren.rejisterjack.com/ && curl -fsS --max-time 12 -o /dev/null -w '%{http_code}\\n' https://boxwren.rejisterjack.com/dashboard && curl -fsS --max-time 12 -w '\\n%{http_code}\\n' https://boxwren.rejisterjack.com/healthz"
+    ],
+    "estimate": "M",
+    "source_feature": "LIVE-01, inferred Observability and operations"
+  },
+  {
+    "id": "BW-033",
+    "title": "Fail closed for missing and non-main deployment refs",
+    "phase": "Final phase · Delivery",
+    "app": "delivery",
+    "type": "infra",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/vercel.json"
+      },
+      {
+        "action": "create",
+        "path": "web/scripts/check-deploy-ref.mjs"
+      },
+      {
+        "action": "create",
+        "path": "web/lib/deploy-ref.test.ts"
+      },
+      {
+        "action": "modify",
+        "path": "README.md"
+      }
+    ],
+    "depends_on": [
+      "BW-011"
+    ],
+    "acceptance_criteria": [
+      "Require an exact main branch and reject ambiguous refs. Exit 0 from the ignore command for empty, missing, PR, tag and other branch metadata. Preserve local npm build behavior.",
+      "Spawn the configured command against a ref matrix. Assert exit 1 only for main and verify effective project settings match.",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build"
+    ],
+    "estimate": "M",
+    "source_feature": "DEPLOY-01, inferred CI/CD and build integrity"
+  },
+  {
+    "id": "BW-034",
+    "title": "Gate every publisher on the same validated commit",
+    "phase": "Final phase · Delivery",
+    "app": "delivery",
+    "type": "infra",
+    "files": [
+      {
+        "action": "modify",
+        "path": ".github/workflows/ci.yml"
+      },
+      {
+        "action": "modify",
+        "path": ".github/workflows/release.yml"
+      },
+      {
+        "action": "modify",
+        "path": ".github/workflows/python-wheels.yml"
+      },
+      {
+        "action": "create",
+        "path": "tests/release_checks.py"
+      },
+      {
+        "action": "modify",
+        "path": "README.md"
+      },
+      {
+        "action": "modify",
+        "path": "docs/HOSTED.md"
+      }
+    ],
+    "depends_on": [
+      "BW-005",
+      "BW-008",
+      "BW-009",
+      "BW-010",
+      "BW-023",
+      "BW-024",
+      "BW-025",
+      "BW-026",
+      "BW-027",
+      "BW-028",
+      "BW-029",
+      "BW-030",
+      "BW-031",
+      "BW-033"
+    ],
+    "acceptance_criteria": [
+      "Use a disposable test Neon branch with test-only credentials. Protect publishing environments from forked code. Use mocked providers if optional features are enabled.",
+      "Keep a main-push CI orchestrator. Invoke release and wheel jobs via workflow_call only after all gates pass and subject and manifest versions agree. Preserve environment secrets, scope permissions and avoid tag overwrite. Make the main branch deployment a staged build until checks pass and verify the promoted deployment SHA. Include header and asset digests. Run production bundle, API, E2E, package, image and release-candidate fuzz checks with isolated services.",
+      "python3 tests/release_checks.py",
+      "cargo fmt --manifest-path tests/guests-p2/Cargo.toml --check && cargo build --manifest-path tests/guests-p2/Cargo.toml --target wasm32-wasip2 --release",
+      "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo check --locked --workspace --all-targets && cargo build --locked --workspace --release && cargo test --locked --workspace --no-default-features",
+      "cargo test --locked -p boxwren --features interpreters --lib -- --test-threads=2 && cargo test --locked -p boxwren-cli --test cli -- --test-threads=1",
+      "cargo test --locked -p boxwren --test fuzz_smoke --release && BOXWREN_FUZZ_ITERS=10000 cargo test --locked -p boxwren --test fuzz_smoke --release -- --ignored",
+      "cargo package --locked -p boxwren --allow-dirty && python3 tests/package_consumer.py",
+      "cargo build --locked -p boxwren-ffi --release && (cd bindings/go && test -z \"$(gofmt -l *.go)\" && go vet ./... && go build ./... && go test -race ./...)",
+      "cc -Icrates/boxwren-ffi/include crates/boxwren-ffi/tests/consumer.c -Ltarget/release -Wl,-rpath,$PWD/target/release -lboxwren_ffi -o target/ffi-check && target/ffi-check",
+      "cd crates/boxwren-py && maturin develop --features extension-module && python -m unittest discover -s tests",
+      "cd crates/boxwren-py && maturin build --release --features extension-module --out \"$WHEEL_DIR\" && \"$WHEEL_PYTHON\" -m pip install --no-deps \"$WHEEL_DIR\"/*.whl && \"$WHEEL_PYTHON\" -m unittest discover -s tests",
+      "Extract displayed snippets and run from clean consumers, verify return 4 and test actual CLI flags. Correct sample cancellation and copy text.",
+      "cargo run -p boxwren --release --example startup && cargo build -p boxwren-cli --release && target/release/boxwren run tests/guests/clean.wat --report json && docker run --rm alpine:3.20 true",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api",
+      "cd web && npm run test:e2e",
+      "actionlint && cargo deny check && cargo audit",
+      "Test ordinary push, valid release, malformed version, tag, missing credential, failing gate and retry without publishing. Promote the verified binary pin in a follow-up main change to avoid downloading an unreleased artifact.",
+      "docker build -f Dockerfile.server -t boxwren-server:check ."
+    ],
+    "estimate": "L",
+    "source_feature": "inferred Testing, inferred CI/CD and build integrity, inferred Documentation and packaging"
+  },
+  {
+    "id": "BW-035",
+    "title": "Configure single-machine Fly health and persistent data checks",
+    "phase": "Final phase · Delivery",
+    "app": "operations",
+    "type": "infra",
+    "files": [
+      {
+        "action": "modify",
+        "path": "fly.toml"
+      },
+      {
+        "action": "modify",
+        "path": "Dockerfile.server"
+      },
+      {
+        "action": "modify",
+        "path": "docs/HOSTED.md"
+      },
+      {
+        "action": "create",
+        "path": "tests/check_fly.sh"
+      }
+    ],
+    "depends_on": [
+      "BW-017",
+      "BW-022"
+    ],
+    "acceptance_criteria": [
+      "Add HTTP /healthz probe on 8787 and separate readiness alert, keep HTTPS and /data. Enforce exactly one machine through a deployment preflight count. Document volume backup and supervised restart.",
+      "Run the deployment preflight with a read-only machine inventory and a missing-inventory case. Fail closed for any count other than one.",
+      "Smoke with mounted writable data, restart, verify persisted account, recovered stale runs, health and rejection of two-machine inventory.",
+      "Record Fly-only checks in docs/HOSTED.md. BW-036 integrates the results into docs/OPERATIONS.md.",
+      "git diff --check",
+      "fly config validate && docker build -f Dockerfile.server -t boxwren-server:check . && bash tests/check_fly.sh"
+    ],
+    "estimate": "M",
+    "source_feature": "DEVOPS-04, inferred Observability and operations"
+  },
+  {
+    "id": "BW-036",
+    "title": "Verify public journey and rehearse rollback and restore",
+    "phase": "Final phase · Delivery",
+    "app": "operations",
+    "type": "test",
+    "files": [
+      {
+        "action": "modify",
+        "path": "docs/OPERATIONS.md"
+      },
+      {
+        "action": "create",
+        "path": "tests/public_smoke.mjs"
+      },
+      {
+        "action": "create",
+        "path": "tests/restore_check.sh"
+      }
+    ],
+    "depends_on": [
+      "BW-022",
+      "BW-032",
+      "BW-033",
+      "BW-034",
+      "BW-035"
+    ],
+    "acceptance_criteria": [
+      "Public outage triage starts in parallel. Verify a public demo and the hosted WAT add flow. Require 200 on /healthz and /readyz, a stored report with return value 4, then clean up only synthetic data.",
+      "Monitor public availability, readiness, policy errors, persistence failures and stuck runs. Alert after three consecutive one-minute failures. Use owner-approved synthetic data for demo, authenticated run, retrieval and cleanup. Record deployed SHA and rollback target.",
+      "Restore Neon and SQLite backups to disposable targets, reconcile row counts and test rollback of the previous image and Vercel deployment. Record timings. Treat unverified provider actions as open.",
+      "git diff --check",
+      "node tests/public_smoke.mjs && bash tests/restore_check.sh"
+    ],
+    "estimate": "M",
+    "source_feature": "LIVE-01, inferred Observability and operations"
+  },
+  {
+    "id": "BW-037",
+    "title": "Prepare opt-in hosted identity, email and billing storage",
+    "phase": "Deferred · Unscheduled",
+    "app": "web-api",
+    "type": "feature",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/db/schema.sql"
+      },
+      {
+        "action": "create",
+        "path": "web/db/migrations/003_hosted_options.sql"
+      },
+      {
+        "action": "modify",
+        "path": "web/.env.example"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/me/route.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/options-schema.test.mjs"
+      },
+      {
+        "action": "modify",
+        "path": "docs/openapi.yaml"
+      }
+    ],
+    "depends_on": [
+      "BW-013",
+      "BW-015",
+      "BW-019",
+      "BW-023"
+    ],
+    "acceptance_criteria": [
+      "Add nullable owner links by immutable provider subject, hashed session tokens with expiry, verified email records, deduplicated notification outbox, customer/subscription IDs and unique webhook IDs. Use account FKs and deletion cleanup. Separate feature flags default off. No SQLite changes.",
+      "Replay migration twice on fresh and populated databases. Verify existing API keys and tenant isolation, no duplicate provider links and safe account deletion. Disable flags before rollback and retain additive schema.",
+      "cargo build --locked -p boxwren-server --release",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api"
+    ],
+    "estimate": "L",
+    "source_feature": "DEF-02, DEF-03, DEF-04"
+  },
+  {
+    "id": "BW-038",
+    "title": "Add opt-in GitHub OAuth sign-in and account recovery",
+    "phase": "Deferred · Unscheduled",
+    "app": "web-api",
+    "type": "feature",
+    "files": [
+      {
+        "action": "create",
+        "path": "web/app/v1/auth/github/route.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/app/v1/auth/github/callback/route.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/app/v1/auth/logout/route.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/lib/session.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/api.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/me/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/keys/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/package.json"
+      },
+      {
+        "action": "modify",
+        "path": "web/package-lock.json"
+      },
+      {
+        "action": "modify",
+        "path": "docs/openapi.yaml"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/oauth.test.mjs"
+      },
+      {
+        "action": "modify",
+        "path": "web/.env.example"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/keys/[id]/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/db.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/runs/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/runs/[id]/kill/route.ts"
+      }
+    ],
+    "depends_on": [
+      "BW-021",
+      "BW-023",
+      "BW-037"
+    ],
+    "acceptance_criteria": [
+      "Only allow new identities with verified email. Exchange OAuth grants server-side, bind callback to its origin, store a hashed one-use state with expiry. Revoke the session on logout and account deletion.",
+      "Use maintained OAuth client with state and PKCE, verified GitHub address and immutable subject. Link existing accounts only with their authenticated consent. No email-only linking. Complete new registration via one authenticated POST that creates the account and returns its first key once. Never place keys in redirects. Use server-side revocable 24h sessions, secure HttpOnly SameSite cookies and same-origin checks for writes. Bearer remains supported and takes precedence.",
+      "Test mocked callback, replay, missing state, unverified email, ownership mismatch, logout, expiry, session-based key recovery and flag-off behavior.",
+      "cargo build --locked -p boxwren-server --release",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api"
+    ],
+    "estimate": "L",
+    "source_feature": "DEF-02, inferred Auth and account recovery"
+  },
+  {
+    "id": "BW-039",
+    "title": "Deliver transactional mail to verified destinations",
+    "phase": "Deferred · Unscheduled",
+    "app": "web-api",
+    "type": "feature",
+    "files": [
+      {
+        "action": "create",
+        "path": "web/lib/mail.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/app/internal/mail/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/auth/github/callback/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/keys/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/keys/[id]/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/vercel.json"
+      },
+      {
+        "action": "modify",
+        "path": "web/.env.example"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/mail.test.mjs"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/accounts/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/db/schema.sql"
+      },
+      {
+        "action": "create",
+        "path": "web/db/migrations/004_notice_events.sql"
+      }
+    ],
+    "depends_on": [
+      "BW-033",
+      "BW-037",
+      "BW-038"
+    ],
+    "acceptance_criteria": [
+      "No notices to an unverified signup address. Reference verified recipients by ID in the outbox and avoid persisting raw authentication credentials. Apply the event migration after 003. Keep the outbox insert and corresponding account or key change in the same transaction.",
+      "Queue welcome, link and key-change notices only for verified owners. Use Resend via server-only credentials and a protected scheduled outbox drain with idempotency, leases and five bounded retries. Never include tokens, reports, key material or raw provider errors.",
+      "Use mock delivery and verify deduplication, retry, permanent failure alert, disabled mode, unauthorized drain, deletion cleanup and no delivery to unverified addresses.",
+      "cargo build --locked -p boxwren-server --release",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api"
+    ],
+    "estimate": "L",
+    "source_feature": "DEF-03"
+  },
+  {
+    "id": "BW-040",
+    "title": "Add opt-in hosted subscription and invoice management",
+    "phase": "Deferred · Unscheduled",
+    "app": "web-api",
+    "type": "feature",
+    "files": [
+      {
+        "action": "create",
+        "path": "web/app/v1/billing/checkout/route.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/app/v1/billing/portal/route.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/app/v1/billing/webhook/route.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/app/v1/billing/route.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/lib/billing.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/package.json"
+      },
+      {
+        "action": "modify",
+        "path": "web/package-lock.json"
+      },
+      {
+        "action": "modify",
+        "path": "web/.env.example"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/me/route.ts"
+      },
+      {
+        "action": "modify",
+        "path": "docs/openapi.yaml"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/api/billing.test.mjs"
+      }
+    ],
+    "depends_on": [
+      "BW-037",
+      "BW-038"
+    ],
+    "acceptance_criteria": [
+      "Use the configured test allowlist for return URLs. Missing price or provider settings disable checkout. Leave optional features off until signed off.",
+      "Use Stripe test mode with one configured monthly price. Require a linked owner session. Map checkout and portal to the account server-side. Verify signatures against raw payload, deduplicate, reconcile current subscription state and expose invoices via portal. Preserve free execution limits. Require cancellation before deleting a subscribed account.",
+      "Test checkout replay, invalid signature, duplicate and out-of-order events, isolation, failed payment, cancellation, account deletion and flags off. No live pricing or charges without approval.",
+      "cargo build --locked -p boxwren-server --release",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api"
+    ],
+    "estimate": "L",
+    "source_feature": "DEF-04"
+  },
+  {
+    "id": "BW-041",
+    "title": "Expose optional sign-in, verified email status and billing controls",
+    "phase": "Deferred · Unscheduled",
+    "app": "web",
+    "type": "feature",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/app/dashboard/page.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/dashboard-client.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/privacy/page.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/terms/page.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "docs/HOSTED.md"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/e2e/hosted-options.spec.ts"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/v1/me/route.ts"
+      }
+    ],
+    "depends_on": [
+      "BW-030",
+      "BW-038",
+      "BW-039",
+      "BW-040"
+    ],
+    "acceptance_criteria": [
+      "Report enabled options and verified status through /v1/me for signed-in users. Display sign-in only behind the hosted sign-in flag.",
+      "Expose each enabled capability for the same-origin hosted dashboard only. Add link, sign-in, session logout, one-time key copy, recovery, notice status, checkout, subscription state and invoice portal. Explain data use and retention.",
+      "Test existing-key-only use, OAuth recovery, unauthorized linking, local-server mode, flag combinations, portal return and cancellation. Use sandbox integrations.",
+      "cargo build --locked -p boxwren-server --release",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api",
+      "cd web && npm run test:e2e"
+    ],
+    "estimate": "M",
+    "source_feature": "DEF-02, DEF-03, DEF-04, inferred Auth and account recovery"
+  },
+  {
+    "id": "BW-042",
+    "title": "Add live cancellation for capable servers",
+    "phase": "Deferred · Unscheduled",
+    "app": "web",
+    "type": "feature",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/app/dashboard/page.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "web/lib/dashboard-client.ts"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/e2e/live-kill.spec.ts"
+      }
+    ],
+    "depends_on": [
+      "BW-021",
+      "BW-028",
+      "BW-030"
+    ],
+    "acceptance_criteria": [
+      "Send wait=false only when capabilities.live_kill is true. Show owned running rows, poll detail every two seconds with backoff on 429 and issue POST kill once. On 202 or a completion race refetch until terminal. Stop on logout, unmount or account switch.",
+      "Test owner kill, completed-run 404, cross-account rejection, refresh and poll cleanup. No public wait=false or kill requests. Missing capability preserves synchronous behavior.",
+      "cargo build --locked -p boxwren-server --release",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api",
+      "cd web && npm run test:e2e"
+    ],
+    "estimate": "M",
+    "source_feature": "DEF-05"
+  },
+  {
+    "id": "BW-043",
+    "title": "Offer light, dark and system themes",
+    "phase": "Deferred · Unscheduled",
+    "app": "web",
+    "type": "feature",
+    "files": [
+      {
+        "action": "modify",
+        "path": "web/app/layout.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/globals.css"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/components/Navbar.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/components/HeroSandbox.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/components/BenchmarkChart.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/dashboard/page.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "web/app/global-error.tsx"
+      },
+      {
+        "action": "modify",
+        "path": "web/public/manifest.json"
+      },
+      {
+        "action": "create",
+        "path": "web/tests/e2e/theme.spec.ts"
+      }
+    ],
+    "depends_on": [
+      "BW-028",
+      "BW-029",
+      "BW-030",
+      "BW-031",
+      "BW-041",
+      "BW-042"
+    ],
+    "acceptance_criteria": [
+      "Include late dashboard controls in both themes. Run the optional API and browser suites together.",
+      "Use CSS semantic tokens throughout. Keep dark default, persist explicit selection before paint and respect OS changes in System mode. Synchronize browser theme colors and preserve error readability.",
+      "Test keyboard toggle, reload, system change, mobile, desktop and contrast across dashboard, docs, hero and errors. No hydration warning or flash.",
+      "cargo build --locked -p boxwren-server --release",
+      "cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build",
+      "cd web && npm run test:api",
+      "cd web && npm run test:e2e"
+    ],
+    "estimate": "M",
+    "source_feature": "DEF-01"
+  }
+]

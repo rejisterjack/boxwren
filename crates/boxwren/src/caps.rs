@@ -193,7 +193,7 @@ impl EnvGrant {
 }
 
 impl Grants {
-    pub(crate) fn validate(&self) -> Result<Vec<String>, Error> {
+    pub fn validate(&self) -> Result<Vec<String>, Error> {
         let mut guests = Vec::new();
         let mut warnings = Vec::new();
         for dir in &self.dirs {

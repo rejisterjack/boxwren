@@ -113,8 +113,8 @@ pub unsafe extern "C" fn boxwren_execute_with(
     kill: *mut c_void,
     err_out: *mut *mut c_char,
 ) -> *mut c_char {
-    if engine.is_null() {
-        write_err(err_out, "null engine");
+    if engine.is_null() || (wasm.is_null() && wasm_len != 0) {
+        write_err(err_out, "null engine or module");
         return std::ptr::null_mut();
     }
     if kill.is_null() {

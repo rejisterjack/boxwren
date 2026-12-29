@@ -2,7 +2,7 @@
 FROM rust:1.97-bookworm AS build
 WORKDIR /src
 COPY . .
-RUN cargo build -p boxwren-server --release
+RUN cargo build --locked -p boxwren-server --release
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \

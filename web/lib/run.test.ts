@@ -15,12 +15,7 @@ test("guest flags cannot become host grants", () => {
   if (!command.ok) return;
   const end = command.args.indexOf("--");
   assert.ok(end > command.args.indexOf("--timeout"));
-  assert.deepEqual(command.args.slice(end + 1), [
-    "--allow-env",
-    "DATABASE_URL",
-    "--allow-dir",
-    "/:/:rw",
-  ]);
+  assert.deepEqual(command.args.slice(end + 1), ["--allow-env", "DATABASE_URL", "--allow-dir", "/:/:rw"]);
   assert.ok(command.args.includes("1000000000"));
   assert.ok(command.args.includes("33554432"));
   assert.ok(command.args.includes("2000ms"));

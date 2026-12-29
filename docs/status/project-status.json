@@ -1,0 +1,1141 @@
+[
+  {
+    "feature": "CORE-01 — Reusable Wasmtime engine, isolated stores and parameterless WAT/Wasm exports",
+    "phase": "Phase 1 · Runtime",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren/src/lib.rs:23-29",
+      "crates/boxwren/src/engine.rs:51-85",
+      "crates/boxwren/src/run.rs:65-116",
+      "crates/boxwren/src/run.rs:152-196",
+      "crates/boxwren/tests/ship_core.rs:24-37"
+    ],
+    "missing": "—",
+    "source_doc": "SHIP_REPORT.md:198 § CORE-01 · README.md:28-50 Library"
+  },
+  {
+    "feature": "WASI-01 — Preview 1 commands, arguments and exit codes",
+    "phase": "Phase 1 · Runtime",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren/src/wasi.rs:69-141",
+      "crates/boxwren/src/wasi.rs:302-314",
+      "crates/boxwren/src/run.rs:365-367",
+      "crates/boxwren/tests/ship_core.rs:41-62"
+    ],
+    "missing": "Nonzero proc_exit is recorded separately from sandbox success.",
+    "source_doc": "docs/ARCHITECTURE.md:35-39 WASI"
+  },
+  {
+    "feature": "WASI-02 — Preview 2 binary components through wasi:cli/run",
+    "phase": "Phase 1 · Runtime",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren/src/run.rs:103-105",
+      "crates/boxwren/src/wasi.rs:64-67",
+      "crates/boxwren/src/wasi.rs:143-189",
+      "tests/guests-p2/src/net.rs:1-8"
+    ],
+    "missing": "Dispatch uses the binary component header. No component text support claimed.",
+    "source_doc": "docs/ARCHITECTURE.md:41 WASI"
+  },
+  {
+    "feature": "CACHE-01 — Cache compiled core modules and compile components per request",
+    "phase": "Phase 1 · Runtime",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren/src/engine.rs:24-29",
+      "crates/boxwren/src/engine.rs:105-132",
+      "crates/boxwren/src/wasi.rs:149-152",
+      "crates/boxwren/tests/ship_core.rs:24-37"
+    ],
+    "missing": "No eviction policy. See inferred resource gaps.",
+    "source_doc": "docs/ARCHITECTURE.md:7-15 Process shape"
+  },
+  {
+    "feature": "CORE-02 — Per-run cross-thread kill and sibling isolation",
+    "phase": "Phase 1 · Runtime",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren/src/engine.rs:92-103",
+      "crates/boxwren/src/engine.rs:145-164",
+      "crates/boxwren/src/run.rs:87-90",
+      "crates/boxwren/src/run.rs:238-252",
+      "crates/boxwren/tests/ship_core.rs:165-216"
+    ],
+    "missing": "Applies at execution checkpoints. Compilation is outside this guarantee.",
+    "source_doc": "SHIP_REPORT.md:253 § CORE-02 · docs/THREAT_MODEL.md:25-36 What the sandbox stops"
+  },
+  {
+    "feature": "SANDBOX-01 — Default filesystem denial and named path journal",
+    "phase": "Phase 1 · Runtime",
+    "status": "🔄 Partial",
+    "evidence": [
+      "crates/boxwren/src/caps.rs:7-13",
+      "crates/boxwren/src/wasi.rs:271-282",
+      "crates/boxwren/src/wasi.rs:389-413",
+      "crates/boxwren/src/wasi.rs:504-523",
+      "crates/boxwren/src/lib.rs:203-236",
+      "crates/boxwren/src/wasi.rs:349-354"
+    ],
+    "missing": "Direct Preview 1 attempts are recorded. No event count or target byte budget for the bounded-journal case. Preview 2 has no equivalent path wrapper.",
+    "source_doc": "SHIP_REPORT.md:307 § SANDBOX-01 · docs/ARCHITECTURE.md:39 WASI · SHIP_REPORT.md:334-339 Test cases"
+  },
+  {
+    "feature": "SANDBOX-02 — Read-only by default, writable directory grants, preflight and traversal checks",
+    "phase": "Phase 1 · Runtime",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren/src/caps.rs:90-118",
+      "crates/boxwren/src/caps.rs:195-215",
+      "crates/boxwren/src/wasi.rs:268-282",
+      "crates/boxwren/tests/grants.rs:105-180",
+      "crates/boxwren/tests/grants.rs:406-425"
+    ],
+    "missing": "—",
+    "source_doc": "SHIP_REPORT.md:362 § SANDBOX-02 · README.md:66 CLI"
+  },
+  {
+    "feature": "SANDBOX-03 — Default socket denial, IP or hostname grants, optional port and DNS gating",
+    "phase": "Phase 1 · Runtime",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren/src/caps.rs:57-81",
+      "crates/boxwren/src/caps.rs:121-162",
+      "crates/boxwren/src/wasi.rs:284-298",
+      "crates/boxwren/src/wasi.rs:323-347",
+      "crates/boxwren/tests/grants.rs:221-301"
+    ],
+    "missing": "Unspecified port-zero binds are exempt. Hostname grants enable lookup for the run.",
+    "source_doc": "SHIP_REPORT.md:417 § SANDBOX-03 · docs/THREAT_MODEL.md:40-43 Residual notes"
+  },
+  {
+    "feature": "SANDBOX-04 — Explicit environment copy or assignment, no inheritance and name-only injection events",
+    "phase": "Phase 1 · Runtime",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren/src/caps.rs:164-193",
+      "crates/boxwren/src/wasi.rs:265-267",
+      "crates/boxwren/src/wasi.rs:316-321",
+      "crates/boxwren/tests/grants.rs:184-200",
+      "crates/boxwren/tests/grants.rs:349-360"
+    ],
+    "missing": "Ungranted guest lookups are invisible to the host.",
+    "source_doc": "SHIP_REPORT.md:471 § SANDBOX-04 · docs/ARCHITECTURE.md:45 WASI"
+  },
+  {
+    "feature": "SANDBOX-05 — Preserve and warn on root and home mounts",
+    "phase": "Phase 1 · Runtime",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren/src/caps.rs:212-214",
+      "crates/boxwren/src/caps.rs:233-255",
+      "crates/boxwren/src/report.rs:113-118",
+      "crates/boxwren/tests/grants.rs:307-341"
+    ],
+    "missing": "—",
+    "source_doc": "SHIP_REPORT.md:525 § SANDBOX-05 · README.md:78 Report"
+  },
+  {
+    "feature": "LIMITS-01 — Default fuel, linear memory, wall, stdio and input size caps",
+    "phase": "Phase 1 · Runtime",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren/src/limits.rs:5-41",
+      "crates/boxwren/src/run.rs:92-109",
+      "crates/boxwren/src/run.rs:229-263",
+      "crates/boxwren/src/limiter.rs:14-44",
+      "crates/boxwren/src/capture.rs:49-71",
+      "crates/boxwren/tests/ship_core.rs:83-139"
+    ],
+    "missing": "32 MiB applies to each memory. The timer starts at guest entry. See TIME-01.",
+    "source_doc": "SHIP_REPORT.md:579 § LIMITS-01 · README.md:52 Library"
+  },
+  {
+    "feature": "STORE-01 — Store ceilings of eight instances, four memories and eight tables",
+    "phase": "Phase 1 · Runtime",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren/src/limits.rs:37-41",
+      "crates/boxwren/src/limiter.rs:14-20",
+      "crates/boxwren/src/limiter.rs:60-70",
+      "crates/boxwren/tests/ship_core.rs:125-139"
+    ],
+    "missing": "—",
+    "source_doc": "docs/ARCHITECTURE.md:19-27 Limits"
+  },
+  {
+    "feature": "TIME-01 — Whole guest wall-time guarantee",
+    "phase": "Phase 1 · Runtime",
+    "status": "🔄 Partial",
+    "evidence": [
+      "crates/boxwren/src/run.rs:154-166",
+      "crates/boxwren/src/run.rs:187-188",
+      "crates/boxwren/src/run.rs:235-263",
+      "crates/boxwren/src/wasi.rs:95-108",
+      "crates/boxwren/src/wasi.rs:130-131",
+      "crates/boxwren/src/wasi.rs:171-184",
+      "crates/boxwren/src/interpreters.rs:189-218"
+    ],
+    "missing": "Instantiation precedes the timer, so guest start functions during instantiation lack that deadline. Fuel and the kill flag are armed. Compilation is an explicit exclusion.",
+    "source_doc": "VISION.md:15-21 What Boxwren does · docs/THREAT_MODEL.md:25-36"
+  },
+  {
+    "feature": "LIMITS-02 — Differentiate explicit kills, timeouts and fuel exhaustion",
+    "phase": "Phase 1 · Runtime",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren/src/run.rs:318-326",
+      "crates/boxwren/src/run.rs:345-375",
+      "crates/boxwren/src/lib.rs:74-91",
+      "crates/boxwren/src/lib.rs:126-186"
+    ],
+    "missing": "—",
+    "source_doc": "SHIP_REPORT.md:635 § LIMITS-02 · README.md:50 Library"
+  },
+  {
+    "feature": "REPORT-01 — Schema v1 JSON and text, seven outcomes, output, usage, warnings and decisions",
+    "phase": "Phase 1 · Runtime",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren/src/report.rs:3-69",
+      "crates/boxwren/src/report.rs:72-120",
+      "crates/boxwren/src/run.rs:295-342",
+      "crates/boxwren/tests/ship_core.rs:143-161"
+    ],
+    "missing": "—",
+    "source_doc": "SHIP_REPORT.md:689 § REPORT-01 · README.md:72-78 Report"
+  },
+  {
+    "feature": "HOOKS-01 — Embedder preflight and policy rejection before execution",
+    "phase": "Phase 1 · Runtime",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren/src/hooks.rs:7-30",
+      "crates/boxwren/src/run.rs:81-95",
+      "crates/boxwren/examples/keywarden_preflight.rs:7-38",
+      "crates/boxwren/tests/grants.rs:364-402"
+    ],
+    "missing": "—",
+    "source_doc": "SHIP_REPORT.md:742 § HOOKS-01 · docs/INTEGRATIONS.md:18-29 Keywarden"
+  },
+  {
+    "feature": "CLI-01 — Local run, entry selection, limits, grants, command argv, ready signal, Ctrl-C and exit codes",
+    "phase": "Phase 2 · CLI and SDKs",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-cli/src/main.rs:9-18",
+      "crates/boxwren-cli/src/main.rs:126-157",
+      "crates/boxwren-cli/src/main.rs:212-294",
+      "crates/boxwren-cli/src/main.rs:386-392",
+      "crates/boxwren-cli/tests/cli.rs:89-145",
+      "crates/boxwren-cli/tests/cli.rs:167-211"
+    ],
+    "missing": "Arguments go to command entries. Export calls are parameterless. Invalid requests exit 2 and rejected reports exit 1.",
+    "source_doc": "SHIP_REPORT.md:796 § CLI-01 · README.md:54-68 CLI"
+  },
+  {
+    "feature": "CLI-02 — Embedded secret, socket and memory probes with nonzero failure exit",
+    "phase": "Phase 2 · CLI and SDKs",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-cli/build.rs:4-12",
+      "crates/boxwren-cli/src/main.rs:448-513",
+      "crates/boxwren-cli/tests/cli.rs:215-241",
+      "tests/guests/src/secret.rs:22-39",
+      "tests/guests/src/memory.rs:1-6",
+      "tests/guests-p2/src/net.rs:1-8"
+    ],
+    "missing": "—",
+    "source_doc": "SHIP_REPORT.md:850 § CLI-02 · VISION.md:53-55 Success criteria"
+  },
+  {
+    "feature": "CLI-03 — Undoom v1 tool step and report metadata to stdout or file",
+    "phase": "Phase 2 · CLI and SDKs",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-cli/src/main.rs:83-96",
+      "crates/boxwren-cli/src/main.rs:297-364",
+      "crates/boxwren-cli/tests/cli.rs:245-287"
+    ],
+    "missing": "Checks the version only. Redaction and submission remain caller responsibilities.",
+    "source_doc": "SHIP_REPORT.md:904 § CLI-03 · docs/INTEGRATIONS.md:31-65 Undoom"
+  },
+  {
+    "feature": "CLI-04 — Feature-gated run-py and run-js under WASI",
+    "phase": "Phase 2 · CLI and SDKs",
+    "status": "🔄 Partial",
+    "evidence": [
+      "crates/boxwren-cli/Cargo.toml:16-18",
+      "crates/boxwren-cli/src/main.rs:165-209",
+      "crates/boxwren/src/interpreters.rs:20-68",
+      "crates/boxwren/src/interpreters.rs:115-170",
+      "crates/boxwren/src/interpreters.rs:251-304",
+      "crates/boxwren/src/wasi.rs:78-93",
+      "V5"
+    ],
+    "missing": "Both load guests. MicroPython disables networking regardless of grants and skips the shared path and environment journal. Script cancellation fails separately below.",
+    "source_doc": "SHIP_REPORT.md:957 § CLI-04 · guests/interpreters/README.md:3-10"
+  },
+  {
+    "feature": "SIG-01 — Ctrl-C interrupts both script commands",
+    "phase": "Phase 2 · CLI and SDKs",
+    "status": "🛑 Broken",
+    "evidence": [
+      "crates/boxwren-cli/src/main.rs:195-207",
+      "crates/boxwren/src/interpreters.rs:40",
+      "crates/boxwren/src/interpreters.rs:58-66",
+      "crates/boxwren/src/interpreters.rs:72-93",
+      "crates/boxwren/src/run.rs:68-76",
+      "crates/boxwren/src/engine.rs:93-99"
+    ],
+    "missing": "The handler signals one handle. Both execution paths allocate another. Pass the original handle into both paths and test SIGINT on each.",
+    "source_doc": "SHIP_REPORT.md:991 CLI-04 Test cases"
+  },
+  {
+    "feature": "BIND-01 — Python Engine, kill, grant and limit overrides, GIL release and report dictionary",
+    "phase": "Phase 2 · CLI and SDKs",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-py/src/lib.rs:21-103",
+      "crates/boxwren-py/src/lib.rs:118-152",
+      "crates/boxwren-py/src/lib.rs:170-232",
+      "crates/boxwren-py/pyproject.toml:5-11"
+    ],
+    "missing": "—",
+    "source_doc": "SHIP_REPORT.md:2659 § BIND-01 · crates/boxwren-py/README.md:17-28 Use"
+  },
+  {
+    "feature": "BIND-03 — C engine, execution, kill and JSON ownership API",
+    "phase": "Phase 2 · CLI and SDKs",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-ffi/Cargo.toml:12-21",
+      "crates/boxwren-ffi/src/lib.rs:36-94",
+      "crates/boxwren-ffi/src/lib.rs:108-149",
+      "crates/boxwren-ffi/src/lib.rs:161-189",
+      "crates/boxwren-ffi/src/lib.rs:226-287",
+      "crates/boxwren-ffi/src/lib.rs:293-368"
+    ],
+    "missing": "Caller must respect pointer lifetimes. Declarations reside in the Go wrapper.",
+    "source_doc": "SHIP_REPORT.md:2769 § BIND-03 · bindings/go/README.md:31-44 Build"
+  },
+  {
+    "feature": "BIND-02 — Go cgo New, Close, Execute, ExecuteWith and goroutine kill",
+    "phase": "Phase 2 · CLI and SDKs",
+    "status": "✅ Done",
+    "evidence": [
+      "bindings/go/boxwren.go:5-20",
+      "bindings/go/boxwren.go:28-89",
+      "bindings/go/boxwren.go:91-126",
+      "bindings/go/boxwren_test.go:10-109",
+      "V9"
+    ],
+    "missing": "Requires a separately linked FFI library. CI evidence in V9.",
+    "source_doc": "SHIP_REPORT.md:2714 § BIND-02 · bindings/go/README.md:5-38 Use and Build"
+  },
+  {
+    "feature": "DATA-02 — Initialize persistent SQLite accounts, keys and runs on startup",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-server/src/main.rs:41-46",
+      "crates/boxwren-server/src/main.rs:110-124",
+      "crates/boxwren-server/src/db.rs:37-70",
+      "V6"
+    ],
+    "missing": "Parent directory must exist. DDL replay checked in V6.",
+    "source_doc": "SHIP_REPORT.md:145 § DATA-02 · docs/HOSTED.md:59-63 Self-host"
+  },
+  {
+    "feature": "DATA-01 — Neon accounts, keys, JSONB reports, history index and rate buckets",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "web/db/schema.sql:1-33",
+      "web/lib/db.ts:17-33",
+      "web/app/v1/runs/route.ts:15-21",
+      "web/app/v1/runs/route.ts:51-61",
+      "web/lib/api.ts:14-21"
+    ],
+    "missing": "Deployment state is separate from schema implementation.",
+    "source_doc": "SHIP_REPORT.md:90 § DATA-01 · docs/HOSTED.md:3-17 Database"
+  },
+  {
+    "feature": "GAP-01 — Document idempotent Neon setup",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "docs/HOSTED.md:11-17",
+      "web/db/schema.sql:1-33"
+    ],
+    "missing": "Manual psql step is documented. No migration runs at boot.",
+    "source_doc": "SHIP_REPORT.md:3257 § GAP-01"
+  },
+  {
+    "feature": "WEB-01 — Require server-side DATABASE_URL at Next boot and DB access",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "web/instrumentation.ts:1-6",
+      "web/lib/env.ts:1-7",
+      "web/lib/db.ts:17-19",
+      "web/.env.example:1-4",
+      "V5"
+    ],
+    "missing": "Presence check only. Missing-variable behavior verified in V5.",
+    "source_doc": "SHIP_REPORT.md:2161 § WEB-01"
+  },
+  {
+    "feature": "API-01 — Public GET /healthz on both hosts outside quotas",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-server/src/main.rs:177-198",
+      "crates/boxwren-server/src/main.rs:803-824",
+      "web/app/healthz/route.ts:1-5",
+      "V5"
+    ],
+    "missing": "Handler wiring and local response only. See LIVE-01 for the failed public probe.",
+    "source_doc": "SHIP_REPORT.md:1013 § API-01 · docs/openapi.yaml:14-24 Health"
+  },
+  {
+    "feature": "RATE-01 — Configurable local request window, hashed header or shared anonymous bucket and 429",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-server/src/main.rs:52-91",
+      "crates/boxwren-server/src/main.rs:177-193",
+      "crates/boxwren-server/src/main.rs:218-243",
+      "crates/boxwren-server/src/main.rs:825-860",
+      "crates/boxwren-server/src/main.rs:886-901"
+    ],
+    "missing": "Counters live in one process.",
+    "source_doc": "SHIP_REPORT.md:1675 § RATE-01 · docs/HOSTED.md:49-57 CORS and rate limits"
+  },
+  {
+    "feature": "RATE-02 — Shared Neon minute counter and 60-request gate",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "web/lib/api.ts:3-25",
+      "web/lib/api.ts:46-50",
+      "web/db/schema.sql:28-33",
+      "web/app/v1/accounts/route.ts:9-11",
+      "web/app/v1/runs/route.ts:33-37"
+    ],
+    "missing": "No expired-row purge found. Demo is separate.",
+    "source_doc": "SHIP_REPORT.md:1728 § RATE-02 · docs/HOSTED.md:45-47 CORS and rate limits"
+  },
+  {
+    "feature": "CORS-01 — Local default and configurable origins, preflight including DELETE",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-server/src/main.rs:32-37",
+      "crates/boxwren-server/src/main.rs:147-175",
+      "crates/boxwren-server/src/main.rs:194",
+      "crates/boxwren-server/src/main.rs:861-884"
+    ],
+    "missing": "—",
+    "source_doc": "SHIP_REPORT.md:1835 § CORS-01 · docs/HOSTED.md:49-55 CORS and rate limits"
+  },
+  {
+    "feature": "SEC-01 — Axum nosniff, frame denial and referrer controls",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-server/src/main.rs:191-215"
+    ],
+    "missing": "—",
+    "source_doc": "SHIP_REPORT.md:1889 § SEC-01"
+  },
+  {
+    "feature": "SEC-02 — Site response headers, permissions and powered-by suppression",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "web/next.config.mjs:2-20",
+      "V5"
+    ],
+    "missing": "Four configured headers returned in V5.",
+    "source_doc": "SHIP_REPORT.md:1941 § SEC-02"
+  },
+  {
+    "feature": "AUTH-01 — Normalize email, create account and one-time default key, reject duplicates",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-server/src/main.rs:257-277",
+      "crates/boxwren-server/src/main.rs:648-654",
+      "crates/boxwren-server/src/db.rs:72-102",
+      "web/app/v1/accounts/route.ts:9-38",
+      "web/lib/email.ts:1-8",
+      "web/lib/db.ts:25-33"
+    ],
+    "missing": "SQLite writes are separate. Neon uses a transaction. See inferred error handling.",
+    "source_doc": "SHIP_REPORT.md:1067 § AUTH-01 · docs/openapi.yaml:25-47 Accounts"
+  },
+  {
+    "feature": "AUTH-02 — Resolve hashed bearer keys and GET current account",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "web/lib/api.ts:27-44",
+      "web/app/v1/me/route.ts:6-12",
+      "crates/boxwren-server/src/main.rs:279-285",
+      "crates/boxwren-server/src/main.rs:688-702",
+      "crates/boxwren-server/src/db.rs:143-159"
+    ],
+    "missing": "Axum also accepts a raw token. No expiry or scopes in either model.",
+    "source_doc": "SHIP_REPORT.md:1125 § AUTH-02 · docs/openapi.yaml:48-61 Current account"
+  },
+  {
+    "feature": "AUTH-03 — Issue named keys and list owner metadata without secrets",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "web/app/v1/keys/route.ts:6-51",
+      "crates/boxwren-server/src/main.rs:329-360",
+      "crates/boxwren-server/src/db.rs:92-140"
+    ],
+    "missing": "Only Next includes created_at in the POST response. Name lengths use different units.",
+    "source_doc": "SHIP_REPORT.md:1180 § AUTH-03 · docs/openapi.yaml:71-110 Keys"
+  },
+  {
+    "feature": "AUTH-05 — Confirm and delete account, keys and reports",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "web/app/dashboard/page.tsx:135-152",
+      "web/app/dashboard/page.tsx:289-291",
+      "web/app/v1/me/route.ts:14-26",
+      "crates/boxwren-server/src/main.rs:287-296",
+      "crates/boxwren-server/src/db.rs:254-270"
+    ],
+    "missing": "SQLite deletion has no rollback across the three statements.",
+    "source_doc": "SHIP_REPORT.md:1289 § AUTH-05 · docs/openapi.yaml:62-70 Delete account"
+  },
+  {
+    "feature": "AUTH-06 — Revoke an owned key while preserving the last key",
+    "phase": "Phase 3 · HTTP services",
+    "status": "🛑 Broken",
+    "evidence": [
+      "web/app/v1/keys/[id]/route.ts:14-28",
+      "crates/boxwren-server/src/main.rs:298-315",
+      "crates/boxwren-server/src/db.rs:121-140",
+      "crates/boxwren-server/src/db.rs:243-252",
+      "web/app/dashboard/page.tsx:382-383",
+      "crates/boxwren-server/src/main.rs:902-915",
+      "V6"
+    ],
+    "missing": "Both hosts read then delete separately. Two overlapping revocations can remove both keys. V6 reproduced the SQL sequence. Serialize per account and recheck inside the transaction.",
+    "source_doc": "SHIP_REPORT.md:1346 § AUTH-06 · docs/openapi.yaml:111-130 Revoke"
+  },
+  {
+    "feature": "API-02 — Optional Keywarden account and entry admission before run, deny non-2xx",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-server/src/main.rs:410-417",
+      "crates/boxwren-server/src/policy.rs:5-22",
+      "web/app/v1/runs/route.ts:44-48",
+      "web/app/v1/runs/route.ts:65-76"
+    ],
+    "missing": "No explicit policy deadline. Next transport exceptions propagate, while Axum returns 403.",
+    "source_doc": "SHIP_REPORT.md:2049 § API-02 · docs/INTEGRATIONS.md:23-29 Keywarden"
+  },
+  {
+    "feature": "SEC-03 — Hosted resource clamping, input limits and guest argument separation",
+    "phase": "Phase 3 · HTTP services",
+    "status": "🛑 Broken",
+    "evidence": [
+      "web/lib/hosted-command.ts:1-7",
+      "web/lib/hosted-command.ts:23-61",
+      "web/lib/hosted-command.ts:64-81",
+      "web/lib/run.ts:32-45",
+      "web/lib/run.ts:59-75",
+      "web/lib/run.test.ts:5-42",
+      "V5",
+      "web/app/v1/runs/route.ts:44"
+    ],
+    "missing": "Upper limits and option separator pass. Positive fractions below one become zero instead of defaults. Non-string entry throws. V5 reproduces both.",
+    "source_doc": "SHIP_REPORT.md:2008 § SEC-03 Expected behavior"
+  },
+  {
+    "feature": "RUN-01 — Submit WAT or base64, execute, store and list the latest 100 summaries",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-server/src/main.rs:405-476",
+      "crates/boxwren-server/src/main.rs:509-523",
+      "crates/boxwren-server/src/main.rs:591-599",
+      "crates/boxwren-server/src/db.rs:218-240",
+      "web/app/v1/runs/route.ts:10-62",
+      "web/lib/run.ts:21-75",
+      "web/lib/cli.ts:13-42",
+      "crates/boxwren-server/src/main.rs:656-673",
+      "crates/boxwren-server/src/db.rs:162-216"
+    ],
+    "missing": "Local accepts grants and limit overrides. Next runs a subprocess. Malformed entry handling is tracked in SEC-03.",
+    "source_doc": "SHIP_REPORT.md:1402 § RUN-01 · docs/openapi.yaml:157-192 Runs"
+  },
+  {
+    "feature": "RUN-02 — Fetch an owned run and report by ID or return 404",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-server/src/main.rs:608-625",
+      "crates/boxwren-server/src/db.rs:272-290",
+      "web/app/v1/runs/[id]/route.ts:6-24"
+    ],
+    "missing": "—",
+    "source_doc": "SHIP_REPORT.md:1459 § RUN-02 · docs/openapi.yaml:193-208 Run detail"
+  },
+  {
+    "feature": "RUN-03 — Local wait=false, background execution, owner kill and status polling",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-server/src/main.rs:454-463",
+      "crates/boxwren-server/src/main.rs:524-583",
+      "crates/boxwren-server/src/main.rs:627-646",
+      "crates/boxwren-server/src/main.rs:991-1039",
+      "crates/boxwren-server/src/db.rs:188-216"
+    ],
+    "missing": "Single-process kill map. Failed completion writes can leave stale states. See inferred reliability gaps.",
+    "source_doc": "SHIP_REPORT.md:1513 § RUN-03 · docs/HOSTED.md:19-43 Run locally"
+  },
+  {
+    "feature": "RUN-04 — Scope lists, detail and live kill by account",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren-server/src/db.rs:218-226",
+      "crates/boxwren-server/src/db.rs:272-278",
+      "crates/boxwren-server/src/main.rs:632-644",
+      "crates/boxwren-server/src/main.rs:991-1039",
+      "web/app/v1/runs/route.ts:13-20",
+      "web/app/v1/runs/[id]/route.ts:9-18"
+    ],
+    "missing": "Covers run records and kill ownership. Local grants use the server process identity.",
+    "source_doc": "SHIP_REPORT.md:1566 § RUN-04"
+  },
+  {
+    "feature": "RUN-05 — Public synchronous execution only, ignored grants, 400 async and 409 kill",
+    "phase": "Phase 3 · HTTP services",
+    "status": "✅ Done",
+    "evidence": [
+      "web/lib/run.ts:10-36",
+      "web/lib/hosted-command.ts:23-52",
+      "web/app/v1/runs/[id]/kill/route.ts:5-11"
+    ],
+    "missing": "This refusal is intentional and independent of the demo.",
+    "source_doc": "SHIP_REPORT.md:1621 § RUN-05 · docs/HOSTED.md:3-7 Public API"
+  },
+  {
+    "feature": "GAP-03 — OpenAPI parity across both services",
+    "phase": "Phase 3 · HTTP services",
+    "status": "🔄 Partial",
+    "evidence": [
+      "docs/openapi.yaml:8-13",
+      "docs/openapi.yaml:131-156",
+      "docs/openapi.yaml:184-222",
+      "docs/openapi.yaml:287-324",
+      "crates/boxwren-server/src/main.rs:177-198",
+      "web/app/v1/demo/route.ts:10-29",
+      "web/lib/run.ts:25-31",
+      "V7"
+    ],
+    "missing": "All operations exist across the two implementations. Mark demo as Next-only, require a module alternative and document run 400, 403 and 429 responses at operation level.",
+    "source_doc": "SHIP_REPORT.md:3365 § GAP-03 · docs/openapi.yaml:13-222 Paths"
+  },
+  {
+    "feature": "WEB-02 — Production CLI download, tracing and runtime staging",
+    "phase": "Phase 4 · Web experience",
+    "status": "🔄 Partial",
+    "evidence": [
+      "web/package.json:5-10",
+      "web/scripts/fetch-boxwren.mjs:8-28",
+      "web/next.config.mjs:4-6",
+      "web/lib/cli.ts:6-20",
+      "web/lib/demo.ts:48",
+      "web/lib/demo.ts:79",
+      "V4"
+    ],
+    "missing": "Only /v1/runs explicitly includes the binary. Verify the demo function bundle too. Non-Apple-arm64 defaults to Linux x64 musl. V4 could not build.",
+    "source_doc": "SHIP_REPORT.md:2216 § WEB-02"
+  },
+  {
+    "feature": "API-03 — Public demo with secret, loop, network, clean and SIGINT variants",
+    "phase": "Phase 4 · Web experience",
+    "status": "🛑 Broken",
+    "evidence": [
+      "web/app/v1/demo/route.ts:10-30",
+      "web/lib/demo.ts:10-66",
+      "web/lib/demo.ts:100-137",
+      "web/lib/demo-report.ts:15-26",
+      "V5"
+    ],
+    "missing": "Scenario dispatch exists. Numeric scenario and JSON null throw before the intended 400 response in V5. Validate the object before trimming.",
+    "source_doc": "SHIP_REPORT.md:2105 § API-03 · docs/openapi.yaml:131-156 Demo"
+  },
+  {
+    "feature": "RATE-03 — Per-process demo IP window of 30 requests per minute",
+    "phase": "Phase 4 · Web experience",
+    "status": "✅ Done",
+    "evidence": [
+      "web/app/v1/demo/route.ts:6-12",
+      "web/app/v1/demo/route.ts:33-54",
+      "V5"
+    ],
+    "missing": "V5 saw 429 on call 31. Separate isolates do not share counters.",
+    "source_doc": "SHIP_REPORT.md:1782 § RATE-03"
+  },
+  {
+    "feature": "UI-01 — Dark home, telemetry, anchors and dashboard links",
+    "phase": "Phase 4 · Web experience",
+    "status": "✅ Done",
+    "evidence": [
+      "web/app/page.tsx:9-70",
+      "web/app/page.tsx:74-158",
+      "web/app/globals.css:4-12",
+      "web/app/components/Navbar.tsx:13-20"
+    ],
+    "missing": "Telemetry is static. Live rendering was not repeated.",
+    "source_doc": "SHIP_REPORT.md:2272 § UI-01"
+  },
+  {
+    "feature": "UI-02 — Interactive hero scenarios, report, JSON, failure state and kill example",
+    "phase": "Phase 4 · Web experience",
+    "status": "🔄 Partial",
+    "evidence": [
+      "web/app/components/HeroSandbox.tsx:18-80",
+      "web/app/components/HeroSandbox.tsx:131-154",
+      "web/app/components/HeroSandbox.tsx:188-215",
+      "web/app/components/HeroSandbox.tsx:284-335",
+      "web/lib/demo.ts:41-65",
+      "tests/guests-p2/src/net.rs:1-8",
+      "web/lib/demo.ts:14-18"
+    ],
+    "missing": "Kill always requests a fresh loop and is disabled during execution. The selected scenario can stay different. Network and compute examples differ from the actual guests. Label and synchronize the demonstration.",
+    "source_doc": "SHIP_REPORT.md:2327 § UI-02"
+  },
+  {
+    "feature": "UI-03 — Interactive install tabs, benchmark toggle, capabilities, safety stack and threat filters",
+    "phase": "Phase 4 · Web experience",
+    "status": "✅ Done",
+    "evidence": [
+      "web/app/page.tsx:69-105",
+      "web/app/components/InstallTabs.tsx:112-178",
+      "web/app/components/BenchmarkChart.tsx:74-92",
+      "web/app/components/BentoFeatures.tsx:8-33",
+      "web/app/components/SafetyStack.tsx:4-39",
+      "web/app/components/ThreatModelMatrix.tsx:67-110"
+    ],
+    "missing": "The controls are wired. Sample accuracy is assessed separately below.",
+    "source_doc": "SHIP_REPORT.md:2382 § UI-03"
+  },
+  {
+    "feature": "GUIDE-01 — Copyable Python, framework, Rust, CLI and Go getting-started examples",
+    "phase": "Phase 4 · Web experience",
+    "status": "🛑 Broken",
+    "evidence": [
+      "web/app/components/InstallTabs.tsx:24-108",
+      "crates/boxwren-py/src/lib.rs:46-57",
+      "crates/boxwren-py/src/lib.rs:99-103",
+      "crates/boxwren/src/run.rs:68",
+      "crates/boxwren/src/limits.rs:8",
+      "bindings/go/boxwren.go:52-58",
+      "bindings/go/boxwren.go:91-99",
+      "V11",
+      "V1"
+    ],
+    "missing": "Examples use boxwren.run, optional Rust fuel and positional execute, and Go NewEngine and Run. Actual APIs are boxwren_py.Engine.execute, u64 and RunRequest, and New and Execute. No tracked install.sh and the public URL returned 402.",
+    "source_doc": "SHIP_REPORT.md:2382-2405 UI-03 Install · README.md:28-48 Library"
+  },
+  {
+    "feature": "GUIDE-02 — Reproducible web benchmark instructions",
+    "phase": "Phase 4 · Web experience",
+    "status": "🛑 Broken",
+    "evidence": [
+      "web/app/components/BenchmarkChart.tsx:49-59",
+      "web/app/components/BenchmarkChart.tsx:131-142",
+      "crates/boxwren/examples/startup.rs:16-42",
+      "docs/BENCHMARKS.md:14-54",
+      "V1"
+    ],
+    "missing": "No latency bench target or tests/guests/clean.wat in V1. Link the startup example and supply the cold fixture. The extra 350 ms cloud comparison has no documented measurement.",
+    "source_doc": "VISION.md:53-57 Success criteria · docs/BENCHMARKS.md:45-54 How to repeat"
+  },
+  {
+    "feature": "UI-04 — Dashboard signup, paste and restore key, issue and copy, WAT run, history and JSON",
+    "phase": "Phase 4 · Web experience",
+    "status": "🔄 Partial",
+    "evidence": [
+      "web/app/dashboard/page.tsx:16",
+      "web/app/dashboard/page.tsx:53-121",
+      "web/app/dashboard/page.tsx:154-205",
+      "web/app/dashboard/page.tsx:224-258",
+      "web/app/dashboard/page.tsx:313-341",
+      "web/app/dashboard/page.tsx:399-415",
+      "web/app/dashboard/page.tsx:440-507",
+      "web/db/schema.sql:7-14",
+      "V8",
+      "web/app/dashboard/page.tsx:215"
+    ],
+    "missing": "Main flows exist. Most action fetches lack rejection handling. Signup and issuance lack in-flight guards. The scoped-key label lacks a matching scope model.",
+    "source_doc": "SHIP_REPORT.md:2440 § UI-04"
+  },
+  {
+    "feature": "AUTH-04 — Local sign-out clears the saved key and view without deleting the account",
+    "phase": "Phase 4 · Web experience",
+    "status": "✅ Done",
+    "evidence": [
+      "web/app/dashboard/page.tsx:85-95",
+      "web/app/dashboard/page.tsx:292-308",
+      "web/app/privacy/page.tsx:22-25"
+    ],
+    "missing": "No cross-tab listener. Other open views retain in-memory state.",
+    "source_doc": "SHIP_REPORT.md:1235 § AUTH-04"
+  },
+  {
+    "feature": "UI-05 — Navigation, mobile menu, scroll tracking, footer and SEO",
+    "phase": "Phase 4 · Web experience",
+    "status": "✅ Done",
+    "evidence": [
+      "web/app/components/Navbar.tsx:13-68",
+      "web/app/components/Navbar.tsx:121-164",
+      "web/app/layout.tsx:17-61",
+      "web/app/layout.tsx:65-108"
+    ],
+    "missing": "—",
+    "source_doc": "SHIP_REPORT.md:2496 § UI-05"
+  },
+  {
+    "feature": "META-01 — Icons, manifest, theme color, Open Graph and Twitter card",
+    "phase": "Phase 4 · Web experience",
+    "status": "✅ Done",
+    "evidence": [
+      "web/app/layout.tsx:7-10",
+      "web/app/layout.tsx:31-61",
+      "web/public/manifest.json:1-24",
+      "V5"
+    ],
+    "missing": "V5 verified three manifest asset paths.",
+    "source_doc": "SHIP_REPORT.md:3201 § META-01"
+  },
+  {
+    "feature": "UI-06 — Privacy and terms pages with data and sandbox boundaries",
+    "phase": "Phase 4 · Web experience",
+    "status": "✅ Done",
+    "evidence": [
+      "web/app/privacy/page.tsx:3-25",
+      "web/app/terms/page.tsx:3-25",
+      "web/app/layout.tsx:106-108"
+    ],
+    "missing": "—",
+    "source_doc": "SHIP_REPORT.md:2552 § UI-06"
+  },
+  {
+    "feature": "UI-07 — Custom 404 with Home and Dashboard recovery",
+    "phase": "Phase 4 · Web experience",
+    "status": "✅ Done",
+    "evidence": [
+      "web/app/not-found.tsx:4-24"
+    ],
+    "missing": "—",
+    "source_doc": "SHIP_REPORT.md:2606 § UI-07"
+  },
+  {
+    "feature": "GAP-02 — Branded render error recovery and global failure coverage",
+    "phase": "Phase 4 · Web experience",
+    "status": "🔄 Partial",
+    "evidence": [
+      "web/app/error.tsx:6-31",
+      "web/app/layout.tsx:65-108",
+      "V1"
+    ],
+    "missing": "The route boundary hides error details and offers retry and home. No global-error.tsx for root layout failures in V1. No API error envelope is provided by this page.",
+    "source_doc": "SHIP_REPORT.md:3312 § GAP-02"
+  },
+  {
+    "feature": "DOC-01 — Publish threat boundaries, non-goals and architecture",
+    "phase": "Final phase · Delivery",
+    "status": "✅ Done",
+    "evidence": [
+      "README.md:80-84",
+      "docs/THREAT_MODEL.md:3-36",
+      "docs/THREAT_MODEL.md:38-52",
+      "docs/ARCHITECTURE.md:17-53"
+    ],
+    "missing": "—",
+    "source_doc": "VISION.md:53-64 Success criteria and non-goals"
+  },
+  {
+    "feature": "BENCH-01 — Warm engine, cold CLI and Docker methodology and results",
+    "phase": "Final phase · Delivery",
+    "status": "✅ Done",
+    "evidence": [
+      "docs/BENCHMARKS.md:3-25",
+      "docs/BENCHMARKS.md:27-54",
+      "crates/boxwren/examples/startup.rs:16-42"
+    ],
+    "missing": "Historical measurements on the stated machine only. See GUIDE-02 for the site.",
+    "source_doc": "VISION.md:53-56 Success criteria"
+  },
+  {
+    "feature": "OSS-01 — Public source and dual licensing",
+    "phase": "Final phase · Delivery",
+    "status": "✅ Done",
+    "evidence": [
+      "Cargo.toml:12-18",
+      "LICENSE-MIT:1-9",
+      "LICENSE-APACHE:1-6",
+      "V10"
+    ],
+    "missing": "GitHub visibility was public in V10.",
+    "source_doc": "VISION.md:58 Success criteria"
+  },
+  {
+    "feature": "TEST-01 — Rust unit, guest, CLI, binding and server regressions",
+    "phase": "Final phase · Delivery",
+    "status": "✅ Done",
+    "evidence": [
+      ".github/workflows/ci.yml:23-32",
+      "crates/boxwren/src/lib.rs:52-122",
+      "crates/boxwren/tests/grants.rs:73-137",
+      "crates/boxwren/tests/ship_core.rs:143-216",
+      "crates/boxwren-cli/tests/cli.rs:167-241",
+      "crates/boxwren-server/src/main.rs:902-915",
+      "crates/boxwren-server/src/main.rs:972-1039",
+      "V9"
+    ],
+    "missing": "Matching sources passed in V9. Local test compilation blocked in V3.",
+    "source_doc": "SHIP_REPORT.md:3036 § TEST-01"
+  },
+  {
+    "feature": "TEST-02 — Node email, demo parser and hosted argv tests",
+    "phase": "Final phase · Delivery",
+    "status": "✅ Done",
+    "evidence": [
+      "web/package.json:10",
+      "web/lib/demo.test.ts:1-15",
+      "web/lib/email.test.ts:1-12",
+      "web/lib/run.test.ts:1-42",
+      "V4"
+    ],
+    "missing": "5/5 passed in V4. No server boot or database required.",
+    "source_doc": "SHIP_REPORT.md:3093 § TEST-02"
+  },
+  {
+    "feature": "FUZZ-01 — Short randomized module smoke suite with optional long run",
+    "phase": "Final phase · Delivery",
+    "status": "✅ Done",
+    "evidence": [
+      "crates/boxwren/tests/fuzz_smoke.rs:8-58",
+      ".github/workflows/ci.yml:33-34",
+      "V9"
+    ],
+    "missing": "Short case passed in V9. Longer case is ignored by default.",
+    "source_doc": "SHIP_REPORT.md:3149 § FUZZ-01"
+  },
+  {
+    "feature": "DEVOPS-01 — Main-push CI for Rust, audit, web and Go",
+    "phase": "Final phase · Delivery",
+    "status": "✅ Done",
+    "evidence": [
+      ".github/workflows/ci.yml:3-34",
+      ".github/workflows/ci.yml:36-80",
+      "deny.toml:9-36",
+      "V9"
+    ],
+    "missing": "V9 verified jobs before the trigger-only CI edit. No PR trigger in this checkout.",
+    "source_doc": "SHIP_REPORT.md:2823 § DEVOPS-01 · README.md:120-124 CI/CD"
+  },
+  {
+    "feature": "DEVOPS-02 — Release subject gate, smoke demo, five CLI and FFI targets, GitHub release and crate publication workflow",
+    "phase": "Final phase · Delivery",
+    "status": "✅ Done",
+    "evidence": [
+      ".github/workflows/release.yml:3-32",
+      ".github/workflows/release.yml:34-74",
+      ".github/workflows/release.yml:85-116",
+      ".github/workflows/release.yml:118-158",
+      "V10"
+    ],
+    "missing": "The new subject trigger has no observed run here. Missing Cargo token skips publication successfully.",
+    "source_doc": "SHIP_REPORT.md:2875 § DEVOPS-02 · README.md:124-130 CI/CD"
+  },
+  {
+    "feature": "WHEEL-01 — Python 3.12 and 3.13 wheels on Linux, macOS and Windows, sdist and PyPI workflow",
+    "phase": "Final phase · Delivery",
+    "status": "✅ Done",
+    "evidence": [
+      ".github/workflows/python-wheels.yml:3-32",
+      ".github/workflows/python-wheels.yml:34-97",
+      ".github/workflows/python-wheels.yml:99-145",
+      "crates/boxwren-py/pyproject.toml:1-11",
+      "V10"
+    ],
+    "missing": "V10 confirms earlier wheel jobs. The package declares Python 3.9 or newer. Other versions lack wheel jobs.",
+    "source_doc": "README.md:124-130 CI/CD"
+  },
+  {
+    "feature": "DIST-01 — GitHub v0.2.5 binary release",
+    "phase": "Final phase · Delivery",
+    "status": "✅ Done",
+    "evidence": [
+      ".github/workflows/release.yml:53-74",
+      ".github/workflows/release.yml:89-116",
+      ".github/workflows/release.yml:118-141",
+      "web/scripts/fetch-boxwren.mjs:8-15",
+      "V10"
+    ],
+    "missing": "V10 verified 11 uploaded assets including both web targets. Binaries were not executed.",
+    "source_doc": "VISION.md:66-73 Distribution · README.md:11-24 Install"
+  },
+  {
+    "feature": "DIST-02 — Registry listings for the Rust crate and Python package",
+    "phase": "Final phase · Delivery",
+    "status": "✅ Done",
+    "evidence": [
+      ".github/workflows/release.yml:143-158",
+      ".github/workflows/python-wheels.yml:119-145",
+      "Cargo.toml:13",
+      "crates/boxwren-py/pyproject.toml:5-11",
+      "V10"
+    ],
+    "missing": "V10 confirmed the registry records. No fresh consumer install.",
+    "source_doc": "README.md:11-16 Install · README.md:86-108 Python and Go"
+  },
+  {
+    "feature": "DEVOPS-03 — Demo and long-running server Docker build recipes",
+    "phase": "Final phase · Delivery",
+    "status": "✅ Done",
+    "evidence": [
+      "Dockerfile:1-10",
+      "Dockerfile.server:1-15",
+      ".dockerignore:1-11",
+      "crates/boxwren-server/src/main.rs:110-131"
+    ],
+    "missing": "Server depends on a writable /data mount. Image runs are historical only.",
+    "source_doc": "SHIP_REPORT.md:2929 § DEVOPS-03 · docs/HOSTED.md:59-63 Self-host"
+  },
+  {
+    "feature": "DEVOPS-04 — Fly HTTPS, persistent volume, always-on server and health monitoring",
+    "phase": "Final phase · Delivery",
+    "status": "🔄 Partial",
+    "evidence": [
+      "fly.toml:4-23",
+      "Dockerfile.server:11-15",
+      "crates/boxwren-server/src/main.rs:191-192"
+    ],
+    "missing": "Port 8787 and mount agree. No /healthz probe declared despite the checklist. Minimum one machine does not enforce a maximum of one.",
+    "source_doc": "SHIP_REPORT.md:2983 § DEVOPS-04 · SHIP_REPORT.md:3478-3483 Launch checklist"
+  },
+  {
+    "feature": "DEPLOY-01 — Main-only web deployment filter",
+    "phase": "Final phase · Delivery",
+    "status": "🔄 Partial",
+    "evidence": [
+      "web/vercel.json:1-4",
+      "web/package.json:5-8"
+    ],
+    "missing": "An empty ref takes the same build branch as main. No deployment observed for this config.",
+    "source_doc": "README.md:120-124 CI/CD"
+  },
+  {
+    "feature": "OPS-01 — Live hosted setup, TLS, database backup, monitoring and rollback readiness",
+    "phase": "Final phase · Delivery",
+    "status": "❓ Unknown",
+    "evidence": [
+      "docs/HOSTED.md:11-17",
+      "web/.env.example:1-4",
+      "fly.toml:14-23",
+      "web/app/healthz/route.ts:1-5",
+      "SHIP_REPORT.md:3478-3483"
+    ],
+    "missing": "Runbook and configuration exist. No production schema, backup, certificate, monitor state or restore exercise verified.",
+    "source_doc": "SHIP_REPORT.md:3478-3483 Launch checklist"
+  },
+  {
+    "feature": "LIVE-01 — Public site, dashboard and hosted liveness available",
+    "phase": "Final phase · Delivery",
+    "status": "🛑 Broken",
+    "evidence": [
+      "web/app/healthz/route.ts:1-5",
+      "web/app/page.tsx:9-16",
+      "web/app/dashboard/page.tsx:33-43",
+      "V11",
+      "docs/openapi.yaml:8-24"
+    ],
+    "missing": "GET / and /healthz returned HTTP 402 DEPLOYMENT_DISABLED. Dashboard and installer also returned 402. Restore service and verify the public journey. Underlying account state is unknown.",
+    "source_doc": "VISION.md:5 Home · docs/HOSTED.md:3-7 Hosted Boxwren · docs/openapi.yaml:14-24 Liveness"
+  },
+  {
+    "feature": "DEF-01 — Light theme",
+    "phase": "Deferred · Unscheduled",
+    "status": "⏳ Pending",
+    "evidence": [
+      "web/app/layout.tsx:7-10",
+      "web/app/globals.css:4-12",
+      "V8"
+    ],
+    "missing": "Dark palette only. No light preference rules found.",
+    "source_doc": "SHIP_REPORT.md:82 Gaps"
+  },
+  {
+    "feature": "DEF-02 — Password or OAuth login",
+    "phase": "Deferred · Unscheduled",
+    "status": "⏳ Pending",
+    "evidence": [
+      "web/app/privacy/page.tsx:22-25",
+      "web/lib/api.ts:27-39",
+      "crates/boxwren-server/src/main.rs:177-185",
+      "V8"
+    ],
+    "missing": "Only API keys and account signup. No password or OAuth flow found.",
+    "source_doc": "SHIP_REPORT.md:83 Gaps"
+  },
+  {
+    "feature": "DEF-03 — Email delivery",
+    "phase": "Deferred · Unscheduled",
+    "status": "⏳ Pending",
+    "evidence": [
+      "web/app/v1/accounts/route.ts:21-35",
+      "crates/boxwren-server/src/main.rs:257-277",
+      "web/package.json:12-23",
+      "V8"
+    ],
+    "missing": "Signup returns the key in the response. No delivery client, template or job found.",
+    "source_doc": "SHIP_REPORT.md:84 Gaps"
+  },
+  {
+    "feature": "DEF-04 — Billing",
+    "phase": "Deferred · Unscheduled",
+    "status": "⏳ Pending",
+    "evidence": [
+      "web/db/schema.sql:1-33",
+      "crates/boxwren-server/src/db.rs:40-65",
+      "crates/boxwren-server/src/main.rs:177-185",
+      "V8"
+    ],
+    "missing": "No payment provider, plans, billing routes or invoices found.",
+    "source_doc": "SHIP_REPORT.md:85 Gaps"
+  },
+  {
+    "feature": "DEF-05 — Dashboard live kill",
+    "phase": "Deferred · Unscheduled",
+    "status": "⏳ Pending",
+    "evidence": [
+      "web/app/dashboard/page.tsx:169-204",
+      "web/app/dashboard/page.tsx:399-415",
+      "web/app/v1/runs/[id]/kill/route.ts:5-11",
+      "crates/boxwren-server/src/main.rs:627-646",
+      "V8"
+    ],
+    "missing": "No asynchronous submit, polling or kill control in dashboard. Only the local service supports live kill.",
+    "source_doc": "SHIP_REPORT.md:86 Gaps"
+  }
+]

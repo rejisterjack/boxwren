@@ -4,13 +4,142 @@ info:
   description: |
     Optional multi-tenant HTTP API around the Boxwren Wasmtime sandbox.
     Local-first embed remains the primary path; see docs/HOSTED.md.
-  version: 0.2.5
+  version: 0.2.6
 servers:
   - url: https://boxwren.rejisterjack.com
     description: Public Next.js API. Grants are ignored. wait=false is 400. Kill is 409.
   - url: http://127.0.0.1:8787
     description: Local boxwren-server, including live kill
 paths:
+  /v1/options:
+    servers:
+      - url: https://boxwren.rejisterjack.com
+    get:
+      summary: Report enabled hosted features
+      responses:
+        "200":
+          description: Server feature flags
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HostedOptions' }
+  /v1/auth/github:
+    servers:
+      - url: https://boxwren.rejisterjack.com
+    post:
+      summary: Start sign-in or link an authenticated account using a same-origin POST
+      responses:
+        "200": { description: Success }
+        "400": { description: Invalid input }
+        "401": { description: Authentication required }
+        "403": { description: Origin or authorization refused }
+        "404": { description: Service disabled }
+        "409": { description: Account or checkout conflict }
+        "503": { description: Service unavailable }
+  /v1/auth/github/callback:
+    servers:
+      - url: https://boxwren.rejisterjack.com
+    get:
+      summary: Consume one GitHub authorization code and redirect to the dashboard
+      parameters:
+        - { in: query, name: state, required: true, schema: {type: string} }
+        - { in: query, name: code, required: true, schema: {type: string} }
+      responses:
+        "303": { description: Success }
+        "400": { description: Invalid input }
+        "401": { description: Authentication required }
+        "403": { description: Origin or authorization refused }
+        "404": { description: Service disabled }
+        "409": { description: Account or checkout conflict }
+        "503": { description: Service unavailable }
+  /v1/auth/logout:
+    servers:
+      - url: https://boxwren.rejisterjack.com
+    post:
+      summary: Revoke the current hosted session
+      responses:
+        "204": { description: Success }
+        "400": { description: Invalid input }
+        "401": { description: Authentication required }
+        "403": { description: Origin or authorization refused }
+        "404": { description: Service disabled }
+        "409": { description: Account or checkout conflict }
+        "503": { description: Service unavailable }
+  /v1/billing:
+    servers:
+      - url: https://boxwren.rejisterjack.com
+    get:
+      summary: Read the subscription status of the signed-in owner
+      security: [{ ownerCookie: [] }]
+      responses:
+        "200": { description: Success }
+        "400": { description: Invalid input }
+        "401": { description: Authentication required }
+        "403": { description: Origin or authorization refused }
+        "404": { description: Service disabled }
+        "409": { description: Account or checkout conflict }
+        "503": { description: Service unavailable }
+  /v1/billing/checkout:
+    servers:
+      - url: https://boxwren.rejisterjack.com
+    post:
+      summary: Create a test checkout for the configured plan
+      security: [{ ownerCookie: [] }]
+      responses:
+        "200": { description: Success }
+        "400": { description: Invalid input }
+        "401": { description: Authentication required }
+        "403": { description: Origin or authorization refused }
+        "404": { description: Service disabled }
+        "409": { description: Account or checkout conflict }
+        "503": { description: Service unavailable }
+  /v1/billing/portal:
+    servers:
+      - url: https://boxwren.rejisterjack.com
+    post:
+      summary: Open the signed-in owner’s invoice and subscription portal
+      security: [{ ownerCookie: [] }]
+      responses:
+        "200": { description: Success }
+        "400": { description: Invalid input }
+        "401": { description: Authentication required }
+        "403": { description: Origin or authorization refused }
+        "404": { description: Service disabled }
+        "409": { description: Account or checkout conflict }
+        "503": { description: Service unavailable }
+  /v1/billing/webhook:
+    servers:
+      - url: https://boxwren.rejisterjack.com
+    post:
+      summary: Receive a signed Stripe test event
+      parameters:
+        - { in: header, name: Stripe-Signature, required: true, schema: {type: string} }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "204": { description: Success }
+        "400": { description: Invalid input }
+        "401": { description: Authentication required }
+        "403": { description: Origin or authorization refused }
+        "404": { description: Service disabled }
+        "409": { description: Account or checkout conflict }
+        "503": { description: Service unavailable }
+  /internal/mail:
+    servers:
+      - url: https://boxwren.rejisterjack.com
+    get:
+      summary: Drain up to five verified owner notices using the scheduler credential
+      security: [{ scheduler: [] }]
+      responses:
+        "200": { description: Success }
+        "400": { description: Invalid input }
+        "401": { description: Authentication required }
+        "403": { description: Origin or authorization refused }
+        "404": { description: Service disabled }
+        "409": { description: Account or checkout conflict }
+        "503": { description: Service unavailable }
   /healthz:
     get:
       summary: Liveness probe
@@ -22,8 +151,19 @@ paths:
               schema:
                 type: string
                 example: ok
+  /readyz:
+    get:
+      summary: Dependency readiness
+      responses:
+        "200": { description: Ready }
+        "503": { description: Unavailable }
   /v1/accounts:
     post:
+      parameters:
+        - in: header
+          name: X-Boxwren-Enrollment
+          description: Required for exposed self-host signup
+          schema: { type: string }
       summary: Create account and initial API key
       requestBody:
         required: true
@@ -50,6 +190,7 @@ paths:
       summary: Current account
       security:
         - bearerAuth: []
+        - ownerCookie: []
       responses:
         "200":
           description: Account
@@ -63,6 +204,7 @@ paths:
       summary: Delete the current account, its keys, and its runs
       security:
         - bearerAuth: []
+        - ownerCookie: []
       responses:
         "204":
           description: Account deleted
@@ -73,6 +215,7 @@ paths:
       summary: List API key metadata
       security:
         - bearerAuth: []
+        - ownerCookie: []
       responses:
         "200":
           description: Keys
@@ -89,6 +232,7 @@ paths:
       summary: Create API key
       security:
         - bearerAuth: []
+        - ownerCookie: []
       requestBody:
         required: true
         content:
@@ -113,6 +257,7 @@ paths:
       summary: Revoke one API key owned by the caller
       security:
         - bearerAuth: []
+        - ownerCookie: []
       parameters:
         - name: id
           in: path
@@ -129,6 +274,8 @@ paths:
         "404":
           description: Key not found for this account
   /v1/demo:
+    servers:
+      - url: https://boxwren.rejisterjack.com
     post:
       summary: Run one public hero scenario
       requestBody:
@@ -145,6 +292,7 @@ paths:
                 action:
                   type: string
                   enum: [run, kill]
+                  description: Only loop accepts kill
       responses:
         "200":
           description: Scenario report
@@ -159,6 +307,7 @@ paths:
       summary: List recent runs
       security:
         - bearerAuth: []
+        - ownerCookie: []
       responses:
         "200":
           description: Runs
@@ -175,6 +324,7 @@ paths:
       summary: Start a sandbox run
       security:
         - bearerAuth: []
+        - ownerCookie: []
       requestBody:
         required: true
         content:
@@ -190,11 +340,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CreateRunResponse"
+        "400": { description: Invalid module or limits or unsupported wait mode }
+        "401": { description: Missing or invalid key }
+        "403": { description: Denied by operator or policy }
+        "429": { description: Rate or worker limit }
+        "503": { description: Dependency unavailable }
   /v1/runs/{id}:
     get:
       summary: Fetch one run and its report JSON
       security:
         - bearerAuth: []
+        - ownerCookie: []
       parameters:
         - $ref: "#/components/parameters/RunId"
       responses:
@@ -211,6 +367,7 @@ paths:
       summary: Fire the kill switch for an in-flight run
       security:
         - bearerAuth: []
+        - ownerCookie: []
       parameters:
         - $ref: "#/components/parameters/RunId"
       responses:
@@ -222,6 +379,13 @@ paths:
           description: Public API has no in-flight kill map. Use the local server.
 components:
   securitySchemes:
+    ownerCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-bw
+    scheduler:
+      type: http
+      scheme: bearer
     bearerAuth:
       type: http
       scheme: bearer
@@ -235,9 +399,24 @@ components:
         type: string
         format: uuid
   schemas:
+    HostedOptions:
+      type: object
+      required: [oauth, mail, billing]
+      properties:
+        oauth: { type: boolean }
+        mail: { type: boolean }
+        billing: { type: boolean }
     Account:
       type: object
       properties:
+        verified: { type: boolean, description: Hosted account with a verified GitHub owner }
+        subscription: { type: string, nullable: true, description: Optional hosted test subscription status }
+        options: { $ref: '#/components/schemas/HostedOptions' }
+        active_key_id: { type: string, nullable: true }
+        capabilities:
+          type: object
+          properties:
+            live_kill: { type: boolean }
         id:
           type: string
         email:
@@ -286,6 +465,10 @@ components:
           type: string
     CreateRunRequest:
       type: object
+      description: If both inputs are present base64 takes precedence.
+      anyOf:
+        - required: [wasm_base64]
+        - required: [wasm_text]
       properties:
         wasm_base64:
           type: string

@@ -9,3 +9,7 @@ web/.next
 **/.env.local
 **/.env.*.local
 .DS_Store
+
+web/bin
+web/test-results
+**/.env.*

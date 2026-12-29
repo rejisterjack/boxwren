@@ -48,3 +48,5 @@ Version tags on this module follow the repository tags (`go get github.com/rejis
 ## License
 
 MIT OR Apache-2.0, same as the repository.
+
+Use a checkout and build the native library first. The standalone C header is in `crates/boxwren-ffi/include/boxwren.h`. A separate Go module download requires setting CGO_LDFLAGS and the native library search path to the release directory.

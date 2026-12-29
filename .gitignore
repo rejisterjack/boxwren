@@ -21,3 +21,8 @@ web/node_modules
 web/.next
 web/bin/
 .vercel
+
+__pycache__/
+web/test-results/
+web/playwright-report/
+*.tsbuildinfo

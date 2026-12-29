@@ -52,3 +52,11 @@ cargo build --release -p boxwren-cli
 ```
 
 Record the machine, the build, and the sample count next to any new numbers.
+
+For a minimal cold command from this checkout use `time target/release/boxwren run tests/guests/clean.wat --report json`. Pre-pull Alpine before measuring `time docker run --rm alpine:3.20 true`. The chart describes historical measurements from the machine above. Machine load, cache state and compilation settings affect subsequent runs.
+
+## Candidate check on 2026-12-30 IST
+
+Local arm64 macOS 27.3.1, Rust 1.100.1, release build of the 0.2.6 working tree. Three separate launches of the startup example reported 2,680, 3,078 and 2,419 ns per warm execution over 200 repetitions each. Engine initialization took 1,153, 178 and 193 µs respectively.
+
+After one untimed launch per command, 20 cold CLI samples ranged from 4.78 to 10.50 ms with a median of 5.55 ms. Eight cached Alpine launches ranged from 119.49 to 244.66 ms with a median of 132.45 ms. Python measured elapsed time around each child process with `time.perf_counter()` and discarded stdout. The pull finished before timing. These are local observations under concurrent development load. The website retains the separately dated historical measurements.

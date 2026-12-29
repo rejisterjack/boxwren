@@ -1,0 +1,7 @@
+{
+ "version": "v0.2.6",
+ "targets": {
+   "darwin-arm64": "boxwren-aarch64-apple-darwin",
+   "linux-x64": "boxwren-x86_64-unknown-linux-musl"
+ }
+}

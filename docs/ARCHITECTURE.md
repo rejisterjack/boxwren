@@ -51,3 +51,11 @@ Schema version 1, serde JSON. Undoom can snapshot a report later without a code 
 ## What is trusted
 
 The embedder is trusted. The guest is not. A broad grant such as `/` or `$HOME` is passed through and named in `warnings`. Boxwren does not decide whether the agent may run code.
+
+## Runtime bounds
+
+The deadline begins after compilation, immediately before guest instantiation, and covers Wasm start functions and entry. Interruption is cooperative at epoch checks. Blocking host calls can overrun the deadline. Both script paths use the same Preview 1 configuration, journal and cancellation handle. The script directory for QuickJS is private and removed on return.
+
+Each engine retains up to 64 recently used core modules and 64 MiB of corresponding input bytes. Cache lookup compares source bytes after hashing. Compilation happens outside the lock. Concurrent misses can compile twice but retain only one entry. Live module references survive eviction. This budget excludes native code size.
+
+The journal stores up to 1,024 events, up to 1 KiB per target and up to 64 KiB across targets. Truncation adds a report warning. The Preview 2 filesystem adapter delegates to the Wasmtime host and records the observed result for both paths where applicable. Calls rejected in guest code before a host import remain invisible.

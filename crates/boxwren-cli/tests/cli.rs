@@ -173,9 +173,20 @@ fn ctrl_c_kills_a_spinning_module() {
             (loop br 0)))
         "#,
     );
+    interrupt("run", &module);
+}
+
+#[cfg(feature = "interpreters")]
+#[test]
+fn interrupt_scripts() {
+    interrupt("run-py", &write_module("spin.py", "while True: pass"));
+    interrupt("run-js", &write_module("spin.js", "while (true) {}"));
+}
+
+fn interrupt(command: &str, module: &std::path::Path) {
     let mut child = Command::new(bin())
         .args([
-            "run",
+            command,
             module.to_str().unwrap(),
             "--report",
             "json",

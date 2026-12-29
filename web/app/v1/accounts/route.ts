@@ -1,3 +1,4 @@
+import { endpoint } from "../../../lib/telemetry";
 import { randomUUID } from "node:crypto";
 
 import { db, newSecret } from "../../../lib/db";
@@ -6,7 +7,7 @@ import { validEmail } from "../../../lib/email";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const limited = await gate(request);
   if (limited) return limited;
   let body: { email?: string };
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
   } catch {
     return text("invalid JSON", 400);
   }
-  const email = body.email?.trim().toLowerCase() ?? "";
+  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   if (!validEmail(email)) return text("invalid email", 400);
 
   const accountId = randomUUID();
@@ -37,3 +38,5 @@ export async function POST(request: Request) {
 function isUnique(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
 }
+
+export const POST = endpoint(handlePOST);

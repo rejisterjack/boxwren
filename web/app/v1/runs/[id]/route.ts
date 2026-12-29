@@ -1,9 +1,10 @@
+import { endpoint } from "../../../../lib/telemetry";
 import { db } from "../../../../lib/db";
 import { gate, isAccount, requireAccount, text } from "../../../../lib/api";
 
 export const runtime = "nodejs";
 
-export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+async function handleGET(request: Request, context: { params: Promise<{ id: string }> }) {
   const limited = await gate(request);
   if (limited) return limited;
   const account = await requireAccount(request);
@@ -22,3 +23,5 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     report: row.report_json ?? {},
   });
 }
+
+export const GET = endpoint(handleGET);

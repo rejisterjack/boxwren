@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect } from "react";
 
 export default function Error({
@@ -19,15 +18,15 @@ export default function Error({
         Something went wrong
       </h1>
       <p className="section-lead" style={{ maxWidth: "48ch", margin: "0.75rem auto 1.5rem" }}>
-        The page failed while rendering. The details stay on the server. You can try again or return home.
+        The page failed while rendering. You can try again or return home.
       </p>
       <div className="cta-row" style={{ justifyContent: "center" }}>
         <button className="btn btn-primary" type="button" onClick={() => reset()}>
           Try again
         </button>
-        <Link href="/" className="btn btn-secondary">
+        <button type="button" onClick={() => window.location.assign("/")} className="btn btn-secondary">
           Home
-        </Link>
+        </button>
       </div>
     </section>
   );

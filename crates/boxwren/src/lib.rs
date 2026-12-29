@@ -11,6 +11,7 @@ mod capture;
 mod engine;
 mod error;
 pub mod hooks;
+mod journal;
 mod limiter;
 mod limits;
 mod report;

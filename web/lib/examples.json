@@ -1,0 +1,6 @@
+{
+  "python": "import boxwren_py\nengine = boxwren_py.Engine()\nwasm = b'(module (func (export \"run\") (result i32) i32.const 2 i32.const 2 i32.add))'\nreport = engine.execute(wasm, entry=\"run\", fuel=1_000_000)\nassert report[\"status\"][\"kind\"] == \"success\"\nprint(report[\"return_value\"])",
+  "rust": "use boxwren::{Engine, Entry, RunRequest};\nfn main() {\n let report = Engine::new().unwrap().execute(RunRequest {\n   wasm: br#\"(module (func (export \"run\") (result i32) i32.const 2 i32.const 2 i32.add))\"#.to_vec(),\n   entry: Entry::Export(\"run\".into()),\n   limits: Default::default(),\n   grants: Default::default(),\n   args: vec![],\n }).unwrap();\n println!(\"{}\", report.return_value.unwrap());\n}",
+  "cli": "echo '(module (func (export \"run\") (result i32) i32.const 2 i32.const 2 i32.add))' > add.wat\nboxwren run add.wat --entry run --report json",
+  "go": "package main\n\nimport (\n \"fmt\"\n boxwren \"github.com/rejisterjack/boxwren/bindings/go\"\n)\nfunc main() {\n engine, err := boxwren.New()\n if err != nil { panic(err) }\n defer engine.Close()\n report, err := engine.Execute([]byte(\"(module (func (export \\\"run\\\") (result i32) i32.const 2 i32.const 2 i32.add))\"), boxwren.Request{Entry:\"run\"})\n if err != nil { panic(err) }\n fmt.Println(string(report))\n}"
+}

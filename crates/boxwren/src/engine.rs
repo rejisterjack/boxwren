@@ -1,6 +1,6 @@
 //! Shared Wasmtime engine and the per-run kill switch.
 
-use std::collections::HashMap;
+use std::collections::VecDeque;
 use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -24,7 +24,7 @@ pub struct Engine {
 struct EngineInner {
     wasm: WasmEngine,
     id: u64,
-    modules: Mutex<HashMap<u64, Module>>,
+    modules: Mutex<ModuleCache>,
     /// Keeps the ticker alive until this engine is dropped.
     _ticker: Ticker,
 }
@@ -76,7 +76,7 @@ impl Engine {
             inner: Arc::new(EngineInner {
                 wasm,
                 id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
-                modules: Mutex::new(HashMap::new()),
+                modules: Mutex::new(ModuleCache::default()),
                 _ticker: Ticker {
                     stop,
                     thread: Mutex::new(Some(thread)),
@@ -104,24 +104,67 @@ impl Engine {
 
     pub(crate) fn module(&self, bytes: &[u8]) -> Result<Module, wasmtime::Error> {
         let key = module_key(bytes);
-        if let Some(module) = self
-            .inner
-            .modules
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
-            .get(&key)
-            .cloned()
-        {
+
+        let cache = || self.inner.modules.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(module) = cache().lookup(key, bytes) {
             return Ok(module);
         }
-        let module = Module::new(&self.inner.wasm, bytes)?;
-        self.inner
-            .modules
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
-            .insert(key, module.clone());
-        Ok(module)
+        let compiled = Module::new(&self.inner.wasm, bytes)?;
+        let mut modules = cache();
+        if let Some(hit) = modules.lookup(key, bytes) {
+            return Ok(hit);
+        }
+        modules.insert(key, bytes, &compiled, 64, 64 * 1024 * 1024);
+        Ok(compiled)
     }
+}
+
+#[derive(Default)]
+struct ModuleCache {
+    entries: VecDeque<(u64, Box<[u8]>, Module)>,
+    bytes: usize,
+}
+
+impl ModuleCache {
+    fn lookup(&mut self, key: u64, input: &[u8]) -> Option<Module> {
+        let i = self
+            .entries
+            .iter()
+            .position(|(k, b, _)| *k == key && b.as_ref() == input)?;
+        let hit = self.entries.remove(i)?;
+        let module = hit.2.clone();
+        self.entries.push_back(hit);
+        Some(module)
+    }
+    fn insert(&mut self, key: u64, input: &[u8], module: &Module, count: usize, budget: usize) {
+        if input.len() > budget || count == 0 {
+            return;
+        }
+        while self.entries.len() >= count || self.bytes > budget - input.len() {
+            let (_, bytes, _) = self.entries.pop_front().unwrap();
+            self.bytes -= bytes.len();
+        }
+        self.bytes += input.len();
+        self.entries.push_back((key, input.into(), module.clone()));
+    }
+}
+
+#[test]
+fn bounded_lru_checks_collisions() {
+    let engine = Engine::new().unwrap();
+    let m = engine.module(b"(module)").unwrap();
+    let mut c = ModuleCache::default();
+    for x in [b"a", b"b"] {
+        c.insert(1, x, &m, 2, 3);
+    }
+    assert!(c.lookup(1, b"c").is_none());
+    assert!(c.lookup(1, b"a").is_some());
+    c.insert(1, b"cc", &m, 2, 3);
+    assert!(c.lookup(1, b"b").is_none());
+    c.insert(1, b"huge", &m, 2, 3);
+    assert_eq!(c.bytes, 3);
+    c.insert(1, b"ddd", &m, 2, 3);
+    assert_eq!(c.entries.len(), 1);
 }
 
 fn module_key(bytes: &[u8]) -> u64 {

@@ -66,9 +66,9 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
-        <meta name="color-scheme" content="dark" />
+        <script dangerouslySetInnerHTML={{__html:`try{const t=localStorage.getItem("boxwren_theme");document.documentElement.dataset.theme=t==="light"||(t==="system"&&matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark"}catch{}`}}/>
         <meta name="description" content={description} />
       </head>
       <body>
@@ -95,7 +95,7 @@ export default function RootLayout({
                 GitHub Repository
               </a>
               <a href="https://crates.io/crates/boxwren" target="_blank" rel="noreferrer">
-                crates.io (0.2.5)
+                crates.io
               </a>
               <a href="https://pypi.org/project/boxwren-py/" target="_blank" rel="noreferrer">
                 PyPI (boxwren-py)

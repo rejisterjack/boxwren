@@ -196,13 +196,24 @@ fn run_script(args: ScriptArgs, kind: ScriptKind) -> Result<ExitCode, String> {
     let kill = engine.kill_handle();
     let interrupt = kill.clone();
     ctrlc::set_handler(move || interrupt.kill()).map_err(|err| err.to_string())?;
+    if std::env::var_os("BOXWREN_READY").is_some() {
+        eprintln!("boxwren: ready");
+    }
     let report = match kind {
-        ScriptKind::Python => {
-            boxwren::interpreters::execute_python_file(&engine, &args.script, limits, grants)
-        }
-        ScriptKind::JavaScript => {
-            boxwren::interpreters::execute_javascript_file(&engine, &args.script, limits, grants)
-        }
+        ScriptKind::Python => boxwren::interpreters::execute_python_file_with(
+            &engine,
+            &kill,
+            &args.script,
+            limits,
+            grants,
+        ),
+        ScriptKind::JavaScript => boxwren::interpreters::execute_javascript_file_with(
+            &engine,
+            &kill,
+            &args.script,
+            limits,
+            grants,
+        ),
     }
     .map_err(|err| err.to_string())?;
     print_report(&report, args.report);

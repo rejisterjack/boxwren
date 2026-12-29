@@ -1,3 +1,4 @@
+import { endpoint } from "../../../lib/telemetry";
 import { randomUUID } from "node:crypto";
 
 import { db } from "../../../lib/db";
@@ -7,7 +8,7 @@ import { executeRun, type RunBody } from "../../../lib/run";
 export const runtime = "nodejs";
 export const maxDuration = 15;
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const limited = await gate(request);
   if (limited) return limited;
   const account = await requireAccount(request);
@@ -30,7 +31,8 @@ export async function GET(request: Request) {
   });
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
+  const started = Date.now();
   const limited = await gate(request);
   if (limited) return limited;
   const account = await requireAccount(request);
@@ -41,14 +43,13 @@ export async function POST(request: Request) {
   } catch {
     return text("invalid JSON", 400);
   }
-  const admitted = await preflight(account.id, body.entry?.trim() || "_start");
-  if (admitted) return admitted;
-
-  const outcome = await executeRun(body);
+  if (!body || typeof body !== "object") return text("invalid request", 400);
+  const outcome = await executeRun(body, account.id, started, request.signal);
   if (!outcome.ok) return text(outcome.message, outcome.status);
   const report = outcome.report as { duration_ms?: number; fuel_used?: number };
   const id = randomUUID();
-  await db()`
+  try {
+    await db()`
     INSERT INTO runs (id, account_id, status, duration_ms, fuel_used, report_json)
     VALUES (
       ${id},
@@ -59,18 +60,13 @@ export async function POST(request: Request) {
       ${JSON.stringify(outcome.report)}::jsonb
     )
   `;
+  } catch (error) {
+    console.error(JSON.stringify({ event: "persistence_failure", run_id: id }));
+    throw error;
+  }
   return Response.json({ id, status: outcome.status, report: outcome.report });
 }
 
-async function preflight(accountId: string, entry: string): Promise<Response | null> {
-  const url = process.env.KEYWARDEN_URL;
-  if (!url) return null;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action: "boxwren.run", account_id: accountId, entry }),
-  });
-  if (response.ok) return null;
-  const message = await response.text();
-  return text(message || "keywarden denied run", 403);
-}
+export const GET = endpoint(handleGET);
+
+export const POST = endpoint(handlePOST);

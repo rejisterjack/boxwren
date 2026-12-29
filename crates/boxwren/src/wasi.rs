@@ -19,11 +19,14 @@ use wasmtime_wasi::{FsPerms, WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 use crate::caps::{Grants, NetGrant, event};
 use crate::engine::{Engine, KillHandle};
 use crate::error::Error;
+use crate::journal::Journal;
 use crate::report::{Event, EventKind, Report};
 use crate::run::{
     Entry, HasControl, RunControl, RunRequest, arm, begin_guest_wall, rejected_public, report_from,
 };
 
+#[path = "wasi_p2_fs.rs"]
+mod wasi_p2_fs;
 const WASI_P1: &str = "wasi_snapshot_preview1";
 
 struct P1State {
@@ -90,8 +93,20 @@ pub(crate) fn execute_preview1(
 
     let mut linker = Linker::new(engine.wasm());
     wasmtime_wasi::p1::add_to_linker_sync(&mut linker, |state: &mut P1State| &mut state.wasi)?;
+    #[cfg(feature = "interpreters")]
+    if request.wasm == crate::interpreters::micropython_wasm() {
+        linker.func_wrap("micropython_wasm", "host_result_cap", || -> i32 {
+            256 * 1024
+        })?;
+        linker.func_wrap(
+            "micropython_wasm",
+            "host_call",
+            |_: i32, _: i32, _: i32, _: i32, _: i32, _: i32| -> i32 { -1 },
+        )?;
+    }
     journal_paths(&mut linker, &mut store)?;
 
+    let started = begin_guest_wall(&mut store);
     let instance = match linker.instantiate(&mut store, &module) {
         Ok(instance) => instance,
         Err(err) => {
@@ -99,7 +114,7 @@ pub(crate) fn execute_preview1(
                 &store,
                 &request,
                 warnings,
-                std::time::Instant::now(),
+                started,
                 None,
                 Err(err),
             ));
@@ -127,7 +142,6 @@ pub(crate) fn execute_preview1(
         ));
     }
     let mut results = vec![Val::I32(0); ty.results().len()];
-    let started = begin_guest_wall(&mut store);
     let result = func.call(&mut store, &[], &mut results);
     let value = results.first().cloned();
     Ok(finish_p1(
@@ -168,19 +182,19 @@ pub(crate) fn execute_component(
 
     let mut linker = ComponentLinker::new(engine.wasm());
     wasmtime_wasi::p2::add_to_linker_sync(&mut linker)?;
+    linker.allow_shadowing(true);
+    wasmtime_wasi::p2::bindings::sync::filesystem::types::add_to_linker::<
+        P2State,
+        wasi_p2_fs::Adapter,
+    >(&mut linker, |s| s)?;
+    linker.allow_shadowing(false);
+    let started = begin_guest_wall(&mut store);
     let command = match Command::instantiate(&mut store, &component, &linker) {
         Ok(command) => command,
         Err(err) => {
-            return Ok(finish_p2(
-                &store,
-                &request,
-                warnings,
-                std::time::Instant::now(),
-                Err(err),
-            ));
+            return Ok(finish_p2(&store, &request, warnings, started, Err(err)));
         }
     };
-    let started = begin_guest_wall(&mut store);
     let result = match command.wasi_cli_run().call_run(&mut store) {
         Ok(Ok(())) => Ok(()),
         Ok(Err(())) => Err(exit_error(1)),
@@ -233,7 +247,7 @@ fn exit_error(code: i32) -> wasmtime::Error {
 fn build_p1(
     request: &RunRequest,
     control: &RunControl,
-    journal: Arc<Mutex<Vec<Event>>>,
+    journal: Arc<Mutex<Journal>>,
 ) -> Result<WasiP1Ctx, Error> {
     let mut builder = WasiCtxBuilder::new();
     configure(&mut builder, request, control, journal)?;
@@ -243,7 +257,7 @@ fn build_p1(
 fn build_ctx(
     request: &RunRequest,
     control: &RunControl,
-    journal: Arc<Mutex<Vec<Event>>>,
+    journal: Arc<Mutex<Journal>>,
 ) -> Result<WasiCtx, Error> {
     let mut builder = WasiCtxBuilder::new();
     configure(&mut builder, request, control, journal)?;
@@ -254,7 +268,7 @@ fn configure(
     builder: &mut WasiCtxBuilder,
     request: &RunRequest,
     control: &RunControl,
-    journal: Arc<Mutex<Vec<Event>>>,
+    journal: Arc<Mutex<Journal>>,
 ) -> Result<(), Error> {
     builder.stdout(control.stdout.clone());
     builder.stderr(control.stderr.clone());
@@ -313,10 +327,10 @@ fn command_args(request: &RunRequest) -> Vec<String> {
     })
 }
 
-fn record_env_grants(grants: &Grants, journal: &Arc<Mutex<Vec<Event>>>) {
+fn record_env_grants(grants: &Grants, journal: &Arc<Mutex<Journal>>) {
     let mut events = journal.lock().unwrap_or_else(|poison| poison.into_inner());
     for grant in &grants.env {
-        events.push(event(EventKind::Env, grant.name.clone(), true));
+        events.record(EventKind::Env, grant.name.as_bytes(), true);
     }
 }
 
@@ -346,7 +360,7 @@ fn journal_address(addr: SocketAddr, reason: SocketAddrUse) -> bool {
     !is_implicit_bind(addr, reason)
 }
 
-fn push_event(journal: &Mutex<Vec<Event>>, event: Event) {
+fn push_event(journal: &Mutex<Journal>, event: Event) {
     journal
         .lock()
         .unwrap_or_else(|poison| poison.into_inner())
@@ -463,7 +477,7 @@ fn bind_path_adapters(
             (export "memory" (memory 0))
             {funcs})"#
     );
-    let module = Module::new(engine.wasm(), wat).map_err(Error::from)?;
+    let module = engine.module(wat.as_bytes())?;
     let mut linker = Linker::new(engine.wasm());
     wasmtime_wasi::p1::add_to_linker_sync(&mut linker, |state: &mut P1State| &mut state.wasi)?;
     linker
@@ -518,6 +532,12 @@ fn read_guest_string(caller: &mut Caller<'_, P1State>, ptr: u32, len: u32) -> Op
     let memory = caller.get_export("memory")?.into_memory()?;
     let start = ptr as usize;
     let end = start.checked_add(len as usize)?;
-    let bytes = memory.data(caller).get(start..end)?;
-    Some(String::from_utf8_lossy(bytes).into_owned())
+    let bytes = memory.data(&*caller).get(start..end)?;
+    caller
+        .data()
+        .control
+        .journal
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .capture(bytes)
 }

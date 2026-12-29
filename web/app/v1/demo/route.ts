@@ -1,3 +1,4 @@
+import { endpoint } from "../../../lib/telemetry";
 import { isDemoScenario, runDemo } from "../../../lib/demo";
 
 export const runtime = "nodejs";
@@ -7,7 +8,7 @@ const WINDOW_MS = 60_000;
 const LIMIT = 30;
 const hits = new Map<string, { start: number; count: number }>();
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const limited = rateLimit(clientIp(request));
   if (limited) return text(limited, 429);
 
@@ -17,16 +18,21 @@ export async function POST(request: Request) {
   } catch {
     return text("invalid JSON", 400);
   }
-  const scenario = body.scenario?.trim() ?? "";
+  if (
+    typeof body?.scenario !== "string" ||
+    (body.action !== undefined && !["run", "kill"].includes(body.action))
+  )
+    return text("invalid demo request", 400);
+  const scenario = body.scenario.trim();
+  if (body.action === "kill" && scenario !== "loop") return text("kill requires loop", 400);
   if (!isDemoScenario(scenario)) return text("unknown scenario", 400);
   const action = body.action === "kill" ? "kill" : "run";
 
   try {
-    const report = await runDemo(scenario, action);
+    const report = await runDemo(scenario, action, request.signal);
     return Response.json({ scenario, action, report });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "demo failed";
-    return text(message, 503);
+  } catch {
+    return text("demo unavailable", 503);
   }
 }
 
@@ -37,6 +43,7 @@ function rateLimit(ip: string): string | null {
       if (now - row.start >= WINDOW_MS) hits.delete(key);
     }
   }
+  if (hits.size >= 4096 && !hits.has(ip)) return "rate limit exceeded";
   const row = hits.get(ip);
   if (!row || now - row.start >= WINDOW_MS) {
     hits.set(ip, { start: now, count: 1 });
@@ -56,3 +63,5 @@ function clientIp(request: Request): string {
 function text(message: string, status: number): Response {
   return new Response(message, { status, headers: { "content-type": "text/plain" } });
 }
+
+export const POST = endpoint(handlePOST);

@@ -3,6 +3,8 @@ const nextConfig = {
   poweredByHeader: false,
   outputFileTracingIncludes: {
     "/v1/runs": ["./bin/boxwren"],
+    "/v1/demo": ["./bin/boxwren"],
+    "/readyz": ["./bin/boxwren"],
   },
   async headers() {
     return [

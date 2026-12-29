@@ -30,6 +30,13 @@ jobs:
         run: cargo test --workspace --no-default-features
       - name: Interpreters feature
         run: cargo test -p boxwren --features interpreters --lib -- --test-threads=2
+      - name: Test script interrupts
+        run: cargo test --locked -p boxwren-cli --test cli -- --test-threads=1
+      - name: Check crate consumers
+        run: cargo package --locked -p boxwren && python3 tests/package_consumer.py
+      - name: Extended release fuzz
+        if: "startsWith(github.event.head_commit.message, 'release: v')"
+        run: BOXWREN_FUZZ_ITERS=10000 cargo test --locked -p boxwren --test fuzz_smoke --release -- --ignored
       - name: Short fuzz
         run: cargo test -p boxwren --test fuzz_smoke --release
 
@@ -61,9 +68,24 @@ jobs:
       - name: Install
         run: npm ci
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: npm run typecheck && npm run lint && npm audit --omit=dev
       - name: Test
         run: npm test
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: rustup target add wasm32-wasip1 wasm32-wasip2
+      - run: cargo build --locked -p boxwren-server --release
+      - run: npm run build
+        env:
+          DATABASE_URL: postgresql://test:test@127.0.0.1:65534/test
+      - run: npm run test:api
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm run test:recovery
+      - run: python3 tests/check_service.py
+        working-directory: .
+      - run: bash tests/restore_check.sh
+        working-directory: .
 
   go:
     runs-on: ubuntu-latest
@@ -78,4 +100,63 @@ jobs:
         run: cargo build -p boxwren-ffi --release
       - name: Test Go bindings
         working-directory: bindings/go
-        run: go test ./...
+        run: test -z "$(gofmt -l *.go)" && go vet ./... && go test -race ./...
+      - name: Standalone C consumer
+        run: cc -Icrates/boxwren-ffi/include crates/boxwren-ffi/tests/consumer.c -Ltarget/release -Wl,-rpath,$PWD/target/release -lboxwren_ffi -o target/ffi-check && target/ffi-check
+
+  package:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip1,wasm32-wasip2
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: |
+          pip install 'maturin>=1.7,<2'
+          cargo build --locked -p boxwren-cli -p boxwren-ffi --release
+          maturin build --manifest-path crates/boxwren-py/Cargo.toml --features extension-module --release
+          pip install --no-deps target/wheels/*.whl
+          python -m unittest discover -s crates/boxwren-py/tests
+          python tests/check_examples.py
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f Dockerfile.server -t boxwren-server:check .
+      - run: bash tests/check_fly.sh
+
+  release-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.9
+      - run: python3 tests/release_checks.py
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+
+  release:
+    if: "startsWith(github.event.head_commit.message, 'release: v')"
+    needs: [test, audit, web, go, package, image, release-check]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    secrets:
+      CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+
+  wheels:
+    if: "startsWith(github.event.head_commit.message, 'release: v')"
+    needs: [test, audit, web, go, package, image, release-check]
+    uses: ./.github/workflows/python-wheels.yml
+    secrets:
+      PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}

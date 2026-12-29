@@ -4,7 +4,12 @@ import { neon } from "@neondatabase/serverless";
 
 import { assertDatabaseUrl } from "./env";
 
-export type Account = { id: string; email: string };
+export type Account = {
+  id: string;
+  email: string;
+  active_key_id: string | null;
+  capabilities: { live_kill: boolean };
+};
 export type ApiKey = { id: string; name: string; prefix: string; created_at: string };
 export type RunSummary = {
   id: string;

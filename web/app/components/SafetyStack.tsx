@@ -86,7 +86,7 @@ export default function SafetyStack() {
               <p className="safety-step-role">{s.role}</p>
               <div className="safety-step-question-box">
                 <span className="question-prefix">Core Focus:</span>
-                <p className="safety-step-question">"{s.question}"</p>
+                <p className="safety-step-question">“{s.question}”</p>
               </div>
               <p className="safety-step-details">{s.details}</p>
             </div>

@@ -7,3 +7,7 @@ publish = false
 [[bin]]
 name = "net"
 path = "src/net.rs"
+
+[[bin]]
+name = "fs"
+path = "src/fs.rs"

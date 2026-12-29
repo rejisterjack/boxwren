@@ -105,7 +105,7 @@ cp target/release/libboxwren_py.dylib boxwren_py.so   # .so on Linux
 PYTHONPATH=. python3 -c 'import boxwren_py; print(boxwren_py.Engine())'
 ```
 
-Go (`go get github.com/rejisterjack/boxwren/bindings/go`): the package wraps the C ABI in `crates/boxwren-ffi`, not a second sandbox. `cargo build -p boxwren-ffi --release`, then `go test` in `bindings/go`. Grants use the same strings as the CLI. `Engine.KillHandle()` and `ExecuteWith(wasm, request, kill)` stop one run from any goroutine.
+Go (from a source checkout): the package wraps the C ABI in `crates/boxwren-ffi`, not a second sandbox. `cargo build -p boxwren-ffi --release`, then `go test` in `bindings/go`. Grants use the same strings as the CLI. `Engine.KillHandle()` and `ExecuteWith(wasm, request, kill)` stop one run from any goroutine.
 
 ## Hosted
 
@@ -117,9 +117,26 @@ cargo run -p boxwren-server -- --listen 127.0.0.1:8787 --db /tmp/boxwren.sqlite
 
 Leave `NEXT_PUBLIC_BOXWREN_API_URL` empty on the public site. Set it when a dashboard should call that local server. Details: [docs/HOSTED.md](docs/HOSTED.md). OpenAPI: [docs/openapi.yaml](docs/openapi.yaml).
 
+## Verify a checkout
+
+Install Rust stable, the WASI targets, Python development headers, and Node 22. The web build uses the CLI from this checkout on Apple Silicon macOS or Linux x64. Leave provider credentials unset for local tests. Use a disposable database for interactive hosted development.
+
+```bash
+rustup target add wasm32-wasip1 wasm32-wasip2
+cargo build --release --locked -p boxwren-server
+cd web
+npm ci
+npx playwright install chromium
+npm run lint && npm run typecheck && npm test
+DATABASE_URL=postgresql://test:test@127.0.0.1:65534/test npm run build
+npm run test:api && npm run test:e2e && npm run test:recovery
+```
+
+The build-only URL above is intentionally unreachable. See [operations](docs/OPERATIONS.md) for the full release checks, database migration, rollback and public probes.
+
 ## CI/CD
 
-Workflows run only on a push to `main`. A pull request, any other branch, a tag push, a schedule, and a manual run do not start CI or CD. The only deploy target is production. Vercel builds the site only when the git ref is `main`.
+Workflows run only on a push to `main`. A pull request, any other branch, a tag push, a schedule, and a manual run do not start CI or CD. The only deploy target is production. The Vercel ignore command in `web/vercel.json` allows only a main branch build. Verify the effective provider settings before promotion.
 
 A production publish runs on that same push when the commit subject starts with `release: v` and a version (`release: v1.2.3`). Any other push to `main` runs checks only. That publish:
 
@@ -127,7 +144,7 @@ A production publish runs on that same push when the commit subject starts with 
 2. Runs `cargo publish -p boxwren` with the repository secret `CARGO_REGISTRY_TOKEN`
 3. Builds and publishes `boxwren-py` wheels with the repository secret `PYPI_API_TOKEN` and the `pypi` environment
 
-Pushing a `v*` tag by itself does not start a workflow. Both secrets are already set.
+Pushing a `v*` tag by itself does not start a workflow. Both publish jobs require configured registry secrets. The reusable publishers run only after all CI checks for the same SHA pass. The complete subject must match the workspace version.
 
 ## License
 

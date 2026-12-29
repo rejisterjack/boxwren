@@ -10,10 +10,10 @@ OpenAPI: [`openapi.yaml`](openapi.yaml).
 
 ## Database
 
-Apply [`web/db/schema.sql`](../web/db/schema.sql) once to the Neon database in `DATABASE_URL`. Every statement is `CREATE TABLE IF NOT EXISTS` or `CREATE INDEX IF NOT EXISTS`, so running it again does not drop accounts or runs. `boxwren-server` creates its own SQLite tables on startup and does not use this file.
+Apply [`web/db/schema.sql`](../web/db/schema.sql) once to the Neon database in `DATABASE_URL`. For existing databases back up first and run the numbered files in `web/db/migrations/` in order with `psql -1 -v ON_ERROR_STOP=1`. They add tables, functions, indexes and triggers. Apply the schema before deploying the new routes. `boxwren-server` creates its own SQLite tables on startup and does not use this file.
 
 ```bash
-psql "$DATABASE_URL" -f web/db/schema.sql
+psql "$DATABASE_URL" -1 -v ON_ERROR_STOP=1 -f web/db/schema.sql
 ```
 
 ## Run locally with a live kill
@@ -72,3 +72,21 @@ Same as [`THREAT_MODEL.md`](THREAT_MODEL.md), plus multi-tenant concerns:
 Wasmtime or Boxwren bugs, Spectre-class leaks, and broad grants issued by an
 account on the local server. The public API does not accept those grants.
 Hosted mode does not claim cloud-hypervisor isolation.
+
+## Access and recovery
+
+On loopback the operator is trusted to grant host capabilities. On any other effective bind address, including a public PORT override, signup requires the X-Boxwren-Enrollment header to match the server-only BOXWREN_ENROLLMENT_TOKEN. Leave it unset to disable signup. The exposed server refuses directory, network and environment requests and caps guest limits at library defaults. Never include the enrollment value in browser code. Use TLS and restrict network access to operators.
+
+Bearer keys have account-wide access until revoked. Keep a second key, verify its account ID, switch to it and revoke the old key. The two databases serialize key changes and retain the last key. The dashboard uses active_key_id to prevent accidental self-revocation. For a linked hosted account, sign in through GitHub and issue a replacement under the owner session. An unlinked account has no automatic recovery. Self-host operators must verify ownership independently before administrative recovery.
+
+## Optional hosted features
+
+All switches default off. Configure an exact HTTPS origin without a trailing slash and keep credentials server-side. The public options route reports availability only. A bearer credential takes precedence over a session. Initiating a link requires the current key and a same-origin request. The verified primary GitHub email must match the account. No automatic linking occurs by email alone. New GitHub owners create the first API key with the dashboard issue action. Sign-out revokes the browser session. Sessions expire after 24 hours.
+
+| Switch | Required settings | Validation before activation |
+| --- | --- | --- |
+| BOXWREN_OAUTH=1 | BOXWREN_ORIGIN, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET | Register the exact origin plus /v1/auth/github/callback. Test new, linked and revoked sessions on a disposable account. |
+| BOXWREN_MAIL=1 | MAIL_FROM, RESEND_API_KEY, CRON_SECRET | Verify the sending domain. The protected daily drain at /internal/mail sends up to five pending notices and stops retrying a notice after five attempts. Inspect pending notices before enabling because identity and key changes queue events for verified owners even while delivery is disabled. |
+| BOXWREN_BILLING=1 | OAuth, STRIPE_SECRET_KEY starting with sk_test_, STRIPE_PRICE_ID, STRIPE_WEBHOOK_SECRET | Use a test recurring monthly price and a test portal. Subscribe the webhook to customer.subscription.created, updated and deleted events. Checkout locks last up to 35 minutes. No paid resource tier or live payment mode is enabled. |
+
+The hosted runner uses a process-local limit of four CLI children with a 16 MiB stdout budget and 64 KiB stderr budget. The HTTP host reserves time for policy and persistence. A configured Keywarden URL has a one-second timeout. Explicit denials return 403 and unavailable policy returns 503. Both happen before guest execution.

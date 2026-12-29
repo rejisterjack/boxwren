@@ -20,7 +20,7 @@ export default function PrivacyPage() {
         entry until you sign out.
       </p>
       <p style={{ margin: "1rem 0" }}>
-        There is no password, session cookie, or mailing list. Sign out removes the key from this
+        Optional GitHub sign-in stores a provider ID, verified email and a revocable session cookie for up to 24 hours. When enabled, Resend delivers account notices and Stripe manages test subscriptions. The selected theme stays in this browser. Sign out removes the key from this
         browser and leaves the account in place. Delete account removes the account, its API keys,
         and its run reports.
       </p>

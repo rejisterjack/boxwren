@@ -1,9 +1,11 @@
+import { endpoint } from "../../../lib/telemetry";
+import { keyName } from "../../../lib/validation";
 import { db, newSecret, type ApiKey } from "../../../lib/db";
 import { gate, isAccount, requireAccount, text } from "../../../lib/api";
 
 export const runtime = "nodejs";
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const limited = await gate(request);
   if (limited) return limited;
   const account = await requireAccount(request);
@@ -23,7 +25,7 @@ export async function GET(request: Request) {
   return Response.json({ keys });
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const limited = await gate(request);
   if (limited) return limited;
   const account = await requireAccount(request);
@@ -34,14 +36,12 @@ export async function POST(request: Request) {
   } catch {
     return text("invalid JSON", 400);
   }
-  const name = body.name?.trim() ?? "";
+  const name = keyName(body?.name);
   if (!name || name.length > 80) return text("invalid key name", 400);
   const key = newSecret();
-  const rows = await db()`
-    INSERT INTO api_keys (id, account_id, name, prefix, hash)
-    VALUES (${key.id}, ${account.id}, ${name}, ${key.prefix}, ${key.hash})
-    RETURNING created_at
-  `;
+  const rows =
+    await db()`SELECT bw_issue(${account.id},${key.id},${name},${key.prefix},${key.hash})::text AS created_at`;
+  if (!rows[0]?.created_at) return text("account not found", 404);
   return Response.json({
     id: key.id,
     name,
@@ -49,3 +49,7 @@ export async function POST(request: Request) {
     created_at: String(rows[0]?.created_at ?? ""),
   });
 }
+
+export const GET = endpoint(handleGET);
+
+export const POST = endpoint(handlePOST);

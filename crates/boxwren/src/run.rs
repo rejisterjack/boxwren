@@ -8,9 +8,10 @@ use crate::caps::Grants;
 use crate::capture::Capture;
 use crate::engine::{Engine, KillHandle};
 use crate::error::Error;
+use crate::journal::Journal;
 use crate::limiter::RunLimiter;
 use crate::limits::Limits;
-use crate::report::{Event, Report, SCHEMA_VERSION, Status};
+use crate::report::{Report, SCHEMA_VERSION, Status};
 
 /// What to invoke after the module is instantiated.
 #[derive(Clone, Debug)]
@@ -34,11 +35,11 @@ pub struct RunRequest {
 pub(crate) struct RunControl {
     pub limiter: RunLimiter,
     pub killed: Arc<AtomicBool>,
-    /// Wall clock starts at guest entry (`begin_guest_wall`), not during compile/instantiate.
+    /// Wall clock starts at guest instantiation after compilation.
     pub started: Option<Instant>,
     pub wall: Duration,
     pub timed_out: bool,
-    pub journal: Arc<Mutex<Vec<Event>>>,
+    pub journal: Arc<Mutex<Journal>>,
     pub stdout: Capture,
     pub stderr: Capture,
 }
@@ -51,7 +52,7 @@ impl RunControl {
             started: None,
             wall: limits.wall_time,
             timed_out: false,
-            journal: Arc::new(Mutex::new(Vec::new())),
+            journal: Arc::new(Mutex::new(Journal::default())),
             stdout: Capture::new(limits.max_stdio_bytes),
             stderr: Capture::new(limits.max_stdio_bytes),
         }
@@ -151,17 +152,11 @@ fn execute_raw(
 
     let mut store = open_store(engine, &request, kill)?;
 
+    let started = begin_guest_wall(&mut store);
     let instance = match Instance::new(&mut store, &module, &[]) {
         Ok(instance) => instance,
         Err(err) => {
-            return Ok(finish(
-                &store,
-                &request,
-                warnings,
-                Instant::now(),
-                None,
-                Err(err),
-            ));
+            return Ok(finish(&store, &request, warnings, started, None, Err(err)));
         }
     };
     let Some(func) = instance.get_func(&mut store, name) else {
@@ -184,7 +179,6 @@ fn execute_raw(
         ));
     }
     let mut results = ty.results().map(zero_val).collect::<Vec<_>>();
-    let started = begin_guest_wall(&mut store);
     let result = func.call(&mut store, &[], &mut results);
     Ok(finish(
         &store,
@@ -232,8 +226,7 @@ where
 {
     store.set_fuel(fuel)?;
     store.limiter(|state| &mut state.control_mut().limiter);
-    // Wall clock stays unset until `begin_guest_wall` so Cranelift compile and
-    // Wasm instantiate of large guests (e.g. QuickJS) do not burn the deadline.
+    // Arm the clock just before instantiation to include the guest start section.
     store.data_mut().control_mut().started = None;
     store.epoch_deadline_callback(|mut store| {
         let control = store.data_mut().control_mut();
@@ -253,7 +246,7 @@ where
     Ok(())
 }
 
-/// Start measuring wall time for guest entry (after instantiate).
+/// Start measuring wall time for instantiation and entry.
 pub(crate) fn begin_guest_wall<T>(store: &mut Store<T>) -> Instant
 where
     T: HasControl,
@@ -309,11 +302,12 @@ pub(crate) fn report_from(
     let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     let (stdout, stdout_truncated) = control.stdout.text();
     let (stderr, stderr_truncated) = control.stderr.text();
+    let mut warnings = warnings;
     let events = control
         .journal
         .lock()
         .unwrap_or_else(|poison| poison.into_inner())
-        .clone();
+        .take(&mut warnings);
 
     let (status, exit_code) = match result {
         Ok(()) if killed => (Status::Killed, None),

@@ -20,6 +20,7 @@ export default function TermsPage() {
         fuel, memory, and wall time. Live kill on the hosted site is refused; use the local
         server for that.
       </p>
+      <p>Optional checkout is for test use only and does not change execution limits. Use the portal to review invoices and cancel a subscription before deleting an account.</p>
       <p className="muted" style={{ margin: "1rem 0" }}>
         Wasmtime bugs, Spectre-class leaks, and a guest that fails before the filesystem hook are
         outside the boundary this sandbox claims.

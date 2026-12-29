@@ -17,13 +17,13 @@ export type HostedRun = {
 export function hostedCommand(
   extension: "wat" | "wasm",
   body: HostedRun,
-):
-  | { ok: true; moduleName: string; args: string[] }
-  | { ok: false; status: number; message: string } {
+): { ok: true; moduleName: string; args: string[] } | { ok: false; status: number; message: string } {
+  if (!body || typeof body !== "object" || (body.entry !== undefined && typeof body.entry !== "string"))
+    return { ok: false, status: 400, message: "invalid entry" };
   const guest = guestArgs(body.args);
   if (!guest.ok) return guest;
   const entry = body.entry?.trim() || "_start";
-  if (entry.length > 256 || entry.includes("\0") || entry.startsWith("-")) {
+  if (Buffer.byteLength(entry) > 256 || entry.includes("\0") || entry.startsWith("-")) {
     return { ok: false, status: 400, message: "invalid entry" };
   }
   const fuel = clamp(body.fuel, MAX_FUEL, MAX_FUEL);
@@ -57,7 +57,7 @@ export function bindModulePath(args: string[], modulePath: string): string[] {
 }
 
 function clamp(value: number | undefined, fallback: number, max: number): number {
-  if (value == null || !Number.isFinite(value) || value <= 0) return fallback;
+  if (value == null || !Number.isFinite(value) || value < 1) return fallback;
   return Math.min(Math.floor(value), max);
 }
 
@@ -74,7 +74,8 @@ function guestArgs(
     if (typeof arg !== "string") {
       return { ok: false, status: 400, message: "args must be an array of strings" };
     }
-    if (arg.length > MAX_GUEST_ARG) return { ok: false, status: 400, message: "arg is too long" };
+    if (arg.includes("\0") || Buffer.byteLength(arg) > MAX_GUEST_ARG)
+      return { ok: false, status: 400, message: "arg is too long" };
     values.push(arg);
   }
   return { ok: true, values };

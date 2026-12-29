@@ -17,3 +17,5 @@ Refresh:
 curl -L -o qjs-wasi.wasm \
   https://github.com/quickjs-ng/quickjs/releases/download/v0.12.1/qjs-wasi.wasm
 ```
+
+Run refresh commands in `crates/boxwren/guests/`. Both pinned binaries are distributed with the crate. Preview 1 scripts cannot initiate connections. Only filesystem calls reaching WASI are observable. QuickJS reserves /work for the script.

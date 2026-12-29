@@ -215,3 +215,27 @@ fn killing_one_run_leaves_its_sibling() {
     assert!(sibling_report.success(), "{sibling_report:?}");
     assert_eq!(sibling_report.return_value, Some(4));
 }
+
+#[test]
+fn startup_is_inside_wall_budget() {
+    let engine = engine();
+    for import in [
+        "",
+        r#"(import "wasi_snapshot_preview1" "sched_yield" (func (result i32)))"#,
+    ] {
+        let wat = format!(
+            r#"(module {import} (func $start (loop br 0)) (start $start) (func (export "run")))"#
+        );
+        let result = execute(
+            &engine,
+            &wat,
+            Limits {
+                wall_time: Duration::from_millis(10),
+                fuel: 1_000_000_000,
+                ..Default::default()
+            },
+        );
+        assert_eq!(result.status, Status::TimedOut, "{result:?}");
+        assert!(result.duration_ms >= 10);
+    }
+}

@@ -98,7 +98,7 @@ export default function HomePage() {
           <span className="badge-kicker">Rapid Polyglot Onboarding</span>
           <h2 className="section-title">Embed in Minutes. Zero Cloud Required.</h2>
           <p className="section-lead">
-            Published as a Rust crate, PyPI binary wheels (Python 3.12 &amp; 3.13), standalone Darwin/Linux CLI binaries, and Go C-ABI headers.
+            Published as a Rust crate, PyPI binary wheels (Python 3.12 &amp; 3.13), standalone Darwin/Linux CLI binaries, and Go bindings to the C ABI.
           </p>
         </div>
 
@@ -145,7 +145,7 @@ export default function HomePage() {
         <div className="footer-cta-card">
           <span className="badge-kicker">Local-First or Cloud Ready</span>
           <h2 className="section-title">
-            Ready to Isolate Your Agent's Code Execution?
+            Ready to Isolate Your Agent&apos;s Code Execution?
           </h2>
           <p className="section-lead">
             Stop running generated code bare on developer machines or production backend clusters.

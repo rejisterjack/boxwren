@@ -65,9 +65,9 @@ limits.wall_timeout = Duration::from_millis(50);
       id: 4,
       title: "Polyglot Agent Bindings",
       badge: "Native Performance",
-      tagline: "Drop into LangChain, AutoGen, CrewAI, or raw Rust",
+      tagline: "Use the sandbox from Rust, Python, Go or C",
       description:
-        "Engineered for polyglot AI architectures. Native Rust crate, PyO3 Python bindings (PyPI binary wheels for Python 3.12 & 3.13), standalone CLI binaries, and Go C-ABI headers.",
+        "Engineered for polyglot AI architectures. Native Rust crate, PyO3 Python bindings (PyPI binary wheels for Python 3.12 & 3.13), standalone CLI binaries, and Go bindings to the C ABI.",
       code: `import boxwren
 
 # Execute in-process with Python bindings

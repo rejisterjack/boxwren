@@ -9,6 +9,7 @@ use uuid::Uuid;
 pub struct Account {
     pub id: String,
     pub email: String,
+    pub active_key_id: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -30,6 +31,13 @@ pub struct RunRow {
     pub report_json: String,
 }
 
+#[derive(Debug, PartialEq)]
+pub enum Revoke {
+    Missing,
+    Last,
+    Deleted,
+}
+
 pub struct Db {
     conn: std::sync::Mutex<Connection>,
 }
@@ -39,6 +47,7 @@ impl Db {
         let conn = Connection::open(path).map_err(|err| err.to_string())?;
         conn.execute_batch(
             "
+            PRAGMA foreign_keys=ON;
             CREATE TABLE IF NOT EXISTS accounts (
                 id TEXT PRIMARY KEY,
                 email TEXT NOT NULL UNIQUE,
@@ -61,6 +70,7 @@ impl Db {
                 report_json TEXT NOT NULL,
                 created_at TEXT NOT NULL DEFAULT (datetime('now'))
             );
+            UPDATE runs SET status='rejected',report_json='{\"schema_version\":1,\"status\":{\"kind\":\"rejected\",\"message\":\"server restarted\"}}' WHERE status='running';
             ",
         )
         .map_err(|err| err.to_string())?;
@@ -71,30 +81,45 @@ impl Db {
 
     pub fn create_account(&self, email: &str) -> Result<(Account, String), String> {
         let id = Uuid::new_v4().to_string();
-        let conn = self.conn.lock().map_err(|err| err.to_string())?;
+        let mut guard = self.conn.lock().map_err(|e| e.to_string())?;
+        let conn = guard
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|e| e.to_string())?;
         conn.execute(
             "INSERT INTO accounts (id, email) VALUES (?1, ?2)",
             params![id, email],
         )
         .map_err(|err| err.to_string())?;
-        drop(conn);
-        let (key_row, api_key) = self.create_key(&id, "default")?;
-        let _ = key_row;
+        let (key_row, api_key) = Self::insert_key(&conn, &id, "default")?;
+        conn.commit().map_err(|e| e.to_string())?;
         Ok((
             Account {
                 id,
                 email: email.to_string(),
+                active_key_id: key_row.id,
             },
             api_key,
         ))
     }
 
     pub fn create_key(&self, account_id: &str, name: &str) -> Result<(ApiKeyRow, String), String> {
+        let mut guard = self.conn.lock().map_err(|e| e.to_string())?;
+        let conn = guard
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|e| e.to_string())?;
+        let created = Self::insert_key(&conn, account_id, name)?;
+        conn.commit().map_err(|e| e.to_string())?;
+        Ok(created)
+    }
+    fn insert_key(
+        conn: &Connection,
+        account_id: &str,
+        name: &str,
+    ) -> Result<(ApiKeyRow, String), String> {
         let id = Uuid::new_v4().to_string();
         let raw = format!("bw_{}", hex::encode(rand_bytes(24)));
         let prefix: String = raw.chars().take(10).collect();
         let hash = hash_key(&raw);
-        let conn = self.conn.lock().map_err(|err| err.to_string())?;
         conn.execute(
             "INSERT INTO api_keys (id, account_id, name, prefix, hash) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![id, account_id, name, prefix, hash],
@@ -144,7 +169,7 @@ impl Db {
         let hash = hash_key(api_key);
         let conn = self.conn.lock().map_err(|err| err.to_string())?;
         conn.query_row(
-            "SELECT a.id, a.email FROM accounts a
+            "SELECT a.id, a.email, k.id FROM accounts a
              JOIN api_keys k ON k.account_id = a.id
              WHERE k.hash = ?1",
             params![hash],
@@ -152,6 +177,7 @@ impl Db {
                 Ok(Account {
                     id: row.get(0)?,
                     email: row.get(1)?,
+                    active_key_id: row.get(2)?,
                 })
             },
         )
@@ -198,7 +224,7 @@ impl Db {
         let n = conn
             .execute(
                 "UPDATE runs SET status = ?1, duration_ms = ?2, fuel_used = ?3, report_json = ?4
-                 WHERE id = ?5 AND account_id = ?6",
+                 WHERE id = ?5 AND account_id = ?6 AND status = 'running'",
                 params![
                     status,
                     duration_ms as i64,
@@ -240,19 +266,38 @@ impl Db {
         Ok(rows)
     }
 
-    pub fn delete_key(&self, account_id: &str, key_id: &str) -> Result<bool, String> {
-        let conn = self.conn.lock().map_err(|err| err.to_string())?;
-        let n = conn
-            .execute(
-                "DELETE FROM api_keys WHERE id = ?1 AND account_id = ?2",
-                params![key_id, account_id],
-            )
-            .map_err(|err| err.to_string())?;
-        Ok(n > 0)
+    pub fn ready(&self) -> bool {
+        self.conn.try_lock().is_ok_and(|conn| {
+            conn.query_row("SELECT 1 FROM accounts LIMIT 0", [], |_| Ok(()))
+                .optional()
+                .is_ok()
+        })
     }
-
+    pub fn delete_key(&self, account_id: &str, key_id: &str) -> Result<Revoke, String> {
+        let mut guard = self.conn.lock().map_err(|e| e.to_string())?;
+        let conn = guard
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|e| e.to_string())?;
+        let (count,owns):(i64,bool)=conn.query_row("SELECT count(*), count(*) FILTER (WHERE id=?2)>0 FROM api_keys WHERE account_id=?1",params![account_id,key_id],|r| Ok((r.get(0)?,r.get(1)?))).map_err(|e|e.to_string())?;
+        if !owns {
+            return Ok(Revoke::Missing);
+        }
+        if count <= 1 {
+            return Ok(Revoke::Last);
+        }
+        conn.execute(
+            "DELETE FROM api_keys WHERE id=?1 AND account_id=?2",
+            params![key_id, account_id],
+        )
+        .map_err(|e| e.to_string())?;
+        conn.commit().map_err(|e| e.to_string())?;
+        Ok(Revoke::Deleted)
+    }
     pub fn delete_account(&self, account_id: &str) -> Result<bool, String> {
-        let conn = self.conn.lock().map_err(|err| err.to_string())?;
+        let mut guard = self.conn.lock().map_err(|e| e.to_string())?;
+        let conn = guard
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|e| e.to_string())?;
         conn.execute(
             "DELETE FROM runs WHERE account_id = ?1",
             params![account_id],
@@ -266,6 +311,7 @@ impl Db {
         let n = conn
             .execute("DELETE FROM accounts WHERE id = ?1", params![account_id])
             .map_err(|err| err.to_string())?;
+        conn.commit().map_err(|e| e.to_string())?;
         Ok(n > 0)
     }
 
@@ -302,4 +348,58 @@ fn rand_bytes(n: usize) -> Vec<u8> {
     let mut buf = vec![0u8; n];
     rand::rng().fill_bytes(&mut buf);
     buf
+}
+
+#[test]
+fn concurrent_revoke_keeps_one_key() {
+    let db = Db::open(Path::new(":memory:")).unwrap();
+    let (a, k) = db.create_account("owner@example.org").unwrap();
+    let (b, k2) = db.create_key(&a.id, "other").unwrap();
+    std::thread::scope(|scope| {
+        let one = scope.spawn(|| db.delete_key(&a.id, &a.active_key_id).unwrap());
+        let two = scope.spawn(|| db.delete_key(&a.id, &b.id).unwrap());
+        let results = [one.join().unwrap(), two.join().unwrap()];
+        assert!(results.contains(&Revoke::Last) && results.contains(&Revoke::Deleted));
+    });
+    assert_ne!(
+        db.account_for_key(&k).unwrap().is_some(),
+        db.account_for_key(&k2).unwrap().is_some()
+    );
+}
+#[test]
+fn failed_initial_key_rolls_back_account() {
+    let db = Db::open(Path::new(":memory:")).unwrap();
+    db.conn.lock().unwrap().execute_batch("CREATE TRIGGER fail BEFORE INSERT ON api_keys BEGIN SELECT RAISE(ABORT,'failure'); END;").unwrap();
+    assert!(db.create_account("test@example.org").is_err());
+    assert_eq!(
+        db.conn
+            .lock()
+            .unwrap()
+            .query_row("SELECT count(*) FROM accounts", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+}
+
+#[test]
+fn only_incomplete_runs_are_reconciled() {
+    let path = std::env::temp_dir().join(format!("boxwren-restart-{}.sqlite", Uuid::new_v4()));
+    let db = Db::open(&path).unwrap();
+    let (owner, _) = db.create_account("x@y").unwrap();
+    db.insert_run("a", &owner.id, "running", 0, 0, "{}")
+        .unwrap();
+    db.insert_run("b", &owner.id, "success", 0, 0, "{}")
+        .unwrap();
+    drop(db);
+    let db = Db::open(&path).unwrap();
+    assert_eq!(
+        db.get_run(&owner.id, "a").unwrap().unwrap().status,
+        "rejected"
+    );
+    assert_eq!(
+        db.get_run(&owner.id, "b").unwrap().unwrap().status,
+        "success"
+    );
+    drop(db);
+    std::fs::remove_file(path).unwrap();
 }

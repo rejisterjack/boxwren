@@ -78,6 +78,9 @@ impl RateLimiter {
         // Unique Authorization headers would otherwise stay in this map forever.
         if guard.len() > 1024 {
             guard.retain(|_, (start, _)| now.duration_since(*start) < self.window);
+            if guard.len() >= 4096 && !guard.contains_key(key) {
+                return false;
+            }
         }
         let entry = guard.entry(key.to_string()).or_insert((now, 0));
         if now.duration_since(entry.0) >= self.window {
@@ -93,6 +96,9 @@ impl RateLimiter {
 
 struct AppState {
     db: Db,
+    exposed: bool,
+    enrollment: Option<String>,
+    workers: Arc<tokio::sync::Semaphore>,
     engine: boxwren::Engine,
     inflight: Mutex<HashMap<String, KillHandle>>,
     keywarden_url: Option<String>,
@@ -116,7 +122,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         db,
         engine,
         inflight: Mutex::new(HashMap::new()),
-        keywarden_url: args.keywarden_url,
+        exposed: !listen.ip().is_loopback(),
+        enrollment: std::env::var("BOXWREN_ENROLLMENT_TOKEN")
+            .ok()
+            .filter(|v| !v.trim().is_empty()),
+        workers: Arc::new(tokio::sync::Semaphore::new(4)),
+        keywarden_url: args.keywarden_url.filter(|v| !v.trim().is_empty()),
         limiter: RateLimiter::new(
             args.rate_limit,
             Duration::from_secs(args.rate_window_secs.max(1)),
@@ -190,6 +201,23 @@ fn build_app(state: Arc<AppState>, cors_origins: &[String]) -> Router {
 
     Router::new()
         .route("/healthz", get(|| async { "ok" }))
+        .route(
+            "/readyz",
+            get(|State(state): State<Arc<AppState>>| async move {
+                if matches!(
+                    tokio::time::timeout(
+                        Duration::from_secs(1),
+                        tokio::task::spawn_blocking(move || state.db.ready())
+                    )
+                    .await,
+                    Ok(Ok(true))
+                ) {
+                    StatusCode::OK
+                } else {
+                    StatusCode::SERVICE_UNAVAILABLE
+                }
+            }),
+        )
         .merge(v1)
         .layer(cors_layer(cors_origins))
         .layer(TraceLayer::new_for_http())
@@ -198,7 +226,13 @@ fn build_app(state: Arc<AppState>, cors_origins: &[String]) -> Router {
 }
 
 async fn security_headers(request: Request, next: Next) -> Response {
+    let started = Instant::now();
+    let request_id = Uuid::new_v4().to_string();
     let mut response = next.run(request).await;
+    tracing::info!(%request_id,status=response.status().as_u16(),elapsed_ms=started.elapsed().as_millis(),"request");
+    response
+        .headers_mut()
+        .insert("x-request-id", HeaderValue::from_str(&request_id).unwrap());
     let headers = response.headers_mut();
     headers.insert(
         HeaderName::from_static("x-content-type-options"),
@@ -256,8 +290,19 @@ struct CreateAccountResponse {
 
 async fn create_account(
     State(state): State<Arc<AppState>>,
-    Json(body): Json<CreateAccount>,
+    headers: HeaderMap,
+    payload: Result<Json<CreateAccount>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Json<CreateAccountResponse>, ApiError> {
+    let Json(body) = payload.map_err(|_| ApiError::bad("invalid request body".into()))?;
+    if state.exposed
+        && !state.enrollment.as_ref().is_some_and(|expected| {
+            headers
+                .get("x-boxwren-enrollment")
+                .is_some_and(|h| h.as_bytes() == expected.as_bytes())
+        })
+    {
+        return Err(ApiError::forbidden("operator enrollment required"));
+    }
     let email = body.email.trim().to_lowercase();
     if !valid_email(&email) {
         return Err(ApiError::bad("invalid email".into()));
@@ -279,9 +324,11 @@ async fn create_account(
 async fn me(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-) -> Result<Json<Account>, ApiError> {
+) -> Result<Json<serde_json::Value>, ApiError> {
     let account = require_account(&state, &headers)?;
-    Ok(Json(account))
+    Ok(Json(
+        serde_json::json!({"id":account.id,"email":account.email,"active_key_id":account.active_key_id,"capabilities":{"live_kill":true}}),
+    ))
 }
 
 async fn delete_account(
@@ -301,17 +348,11 @@ async fn delete_key(
     Path(id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
     let account = require_account(&state, &headers)?;
-    let keys = state.db.list_keys(&account.id)?;
-    if !keys.iter().any(|key| key.id == id) {
-        return Err(ApiError::not_found("key not found"));
+    match state.db.delete_key(&account.id, &id)? {
+        db::Revoke::Missing => Err(ApiError::not_found("key not found")),
+        db::Revoke::Last => Err(ApiError::bad("cannot revoke the last API key".into())),
+        db::Revoke::Deleted => Ok(StatusCode::NO_CONTENT),
     }
-    if keys.len() <= 1 {
-        return Err(ApiError::bad("cannot revoke the last API key".into()));
-    }
-    if !state.db.delete_key(&account.id, &id)? {
-        return Err(ApiError::not_found("key not found"));
-    }
-    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]
@@ -329,8 +370,9 @@ struct CreateKeyResponse {
 async fn create_key(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-    Json(body): Json<CreateKey>,
+    payload: Result<Json<CreateKey>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Json<CreateKeyResponse>, ApiError> {
+    let Json(body) = payload.map_err(|_| ApiError::bad("invalid request body".into()))?;
     let account = require_account(&state, &headers)?;
     let name = body.name.trim();
     if name.is_empty() || name.len() > 80 {
@@ -405,18 +447,24 @@ struct CreateRunResponse {
 async fn create_run(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-    Json(body): Json<CreateRun>,
+    payload: Result<Json<CreateRun>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Json<CreateRunResponse>, ApiError> {
+    let Json(body) = payload.map_err(|_| ApiError::bad("invalid request body".into()))?;
     let account = require_account(&state, &headers)?;
-    if let Some(url) = &state.keywarden_url {
-        preflight_keywarden(url, &account.id, &body.entry)
-            .await
-            .map_err(ApiError::forbidden)?;
+    if state.exposed && !(body.dirs.is_empty() && body.net.is_empty() && body.env.is_empty()) {
+        return Err(ApiError::forbidden("host grants disabled"));
     }
-
+    if body.entry.is_empty()
+        || body.entry.len() > 256
+        || body.entry.contains('\0')
+        || body.args.len() > 64
+        || body.args.iter().any(|a| a.len() > 4096 || a.contains('\0'))
+    {
+        return Err(ApiError::bad("invalid entry or arguments".into()));
+    }
     let wasm = decode_wasm(&body)?;
     let defaults = Limits::default();
-    let limits = Limits {
+    let mut limits = Limits {
         fuel: body.fuel.unwrap_or(defaults.fuel),
         memory_bytes: body.memory_bytes.unwrap_or(defaults.memory_bytes),
         wall_time: body
@@ -425,6 +473,11 @@ async fn create_run(
             .unwrap_or(defaults.wall_time),
         ..defaults
     };
+    if state.exposed {
+        limits.fuel = limits.fuel.min(defaults.fuel);
+        limits.wall_time = limits.wall_time.min(defaults.wall_time);
+        limits.memory_bytes = limits.memory_bytes.min(defaults.memory_bytes);
+    }
     let mut grants = Grants::default();
     for spec in &body.dirs {
         grants
@@ -451,130 +504,73 @@ async fn create_run(
         Entry::Export(body.entry.clone())
     };
 
+    grants
+        .validate()
+        .map_err(|_| ApiError::bad("invalid grants".into()))?;
+    if let Some(url) = &state.keywarden_url {
+        preflight_keywarden(url, &account.id, &body.entry).await?;
+    }
+    let slot = state
+        .workers
+        .clone()
+        .try_acquire_owned()
+        .map_err(|_| ApiError {
+            status: StatusCode::TOO_MANY_REQUESTS,
+            message: "workers busy".into(),
+        })?;
     let id = Uuid::new_v4().to_string();
     let kill = state.engine.kill_handle();
-    {
-        let mut guard = state.inflight.lock().await;
-        guard.insert(id.clone(), kill.clone());
-    }
-
-    state
-        .db
-        .insert_run(&id, &account.id, "running", 0, 0, "{}")?;
-
-    let engine = state.engine.clone();
     let request = RunRequest {
         wasm,
         entry,
         limits,
         grants,
-        args: Vec::new(),
+        args: vec![],
     };
-
-    if body.wait {
+    // No await between insertion and handing execution to the independent supervisor.
+    let mut guard = state.inflight.lock().await;
+    state
+        .db
+        .insert_run(&id, &account.id, "running", 0, 0, "{}")?;
+    guard.insert(id.clone(), kill.clone());
+    drop(guard);
+    let run_id = id.clone();
+    let job = tokio::spawn(async move {
+        let _slot = slot;
+        let engine = state.engine.clone();
         let outcome =
             tokio::task::spawn_blocking(move || engine.execute_with(request, &kill)).await;
-        {
-            let mut guard = state.inflight.lock().await;
-            guard.remove(&id);
-        }
-        let report = match outcome {
-            Ok(Ok(report)) => report,
-            Ok(Err(err)) => {
-                let message = err.to_string();
-                let payload = serde_json::json!({
-                    "schema_version": 1,
-                    "status": { "kind": "rejected", "message": message }
-                });
-                let _ =
-                    state
-                        .db
-                        .update_run(&id, &account.id, "rejected", 0, 0, &payload.to_string());
-                return Err(ApiError::bad(err.to_string()));
-            }
-            Err(err) => {
-                let message = err.to_string();
-                let payload = serde_json::json!({
-                    "schema_version": 1,
-                    "status": { "kind": "rejected", "message": message }
-                });
-                let _ =
-                    state
-                        .db
-                        .update_run(&id, &account.id, "rejected", 0, 0, &payload.to_string());
-                return Err(ApiError::internal(message));
-            }
-        };
-
-        let status = status_kind(&report.status);
-        state.db.update_run(
-            &id,
-            &account.id,
-            status,
-            report.duration_ms,
-            report.fuel_used,
-            &serde_json::to_string(&report).unwrap_or_else(|_| "{}".into()),
-        )?;
-
-        Ok(Json(CreateRunResponse {
-            id,
-            status: status.to_string(),
-            report: Some(report),
-        }))
-    } else {
-        let state_bg = state.clone();
-        let account_id = account.id.clone();
-        let run_id = id.clone();
-        tokio::spawn(async move {
-            let report =
-                tokio::task::spawn_blocking(move || engine.execute_with(request, &kill)).await;
+        state.inflight.lock().await.remove(&run_id);
+        let (status,duration,fuel,json)=match &outcome{
+       Ok(Ok(report))=>(status_kind(&report.status),report.duration_ms,report.fuel_used,serde_json::to_string(report).map_err(|e|ApiError::internal(e.to_string()))?),
+       _=>("rejected",0,0,serde_json::json!({"schema_version":1,"status":{"kind":"rejected","message":"execution failed"}}).to_string())
+     };
+        for attempt in 0..3 {
+            match state
+                .db
+                .update_run(&run_id, &account.id, status, duration, fuel, &json)
             {
-                let mut guard = state_bg.inflight.lock().await;
-                guard.remove(&run_id);
-            }
-            match report {
-                Ok(Ok(report)) => {
-                    let status = status_kind(&report.status);
-                    let _ = state_bg.db.update_run(
-                        &run_id,
-                        &account_id,
-                        status,
-                        report.duration_ms,
-                        report.fuel_used,
-                        &serde_json::to_string(&report).unwrap_or_else(|_| "{}".into()),
-                    );
-                }
-                Ok(Err(err)) => {
-                    let payload = serde_json::json!({
-                        "schema_version": 1,
-                        "status": { "kind": "rejected", "message": err.to_string() }
-                    });
-                    let _ = state_bg.db.update_run(
-                        &run_id,
-                        &account_id,
-                        "rejected",
-                        0,
-                        0,
-                        &payload.to_string(),
-                    );
-                }
-                Err(err) => {
-                    let payload = serde_json::json!({
-                        "schema_version": 1,
-                        "status": { "kind": "rejected", "message": err.to_string() }
-                    });
-                    let _ = state_bg.db.update_run(
-                        &run_id,
-                        &account_id,
-                        "rejected",
-                        0,
-                        0,
-                        &payload.to_string(),
-                    );
+                Ok(()) => break,
+                Err(_) if attempt < 2 => tokio::time::sleep(Duration::from_millis(50)).await,
+                Err(e) => {
+                    tracing::error!(%run_id,"terminal update failed");
+                    return Err(ApiError::internal(e));
                 }
             }
-        });
-
+        }
+        match outcome {
+            Ok(Ok(report)) => Ok(Json(CreateRunResponse {
+                id: run_id,
+                status: status.into(),
+                report: Some(report),
+            })),
+            Ok(Err(_)) => Err(ApiError::bad("execution rejected".into())),
+            Err(e) => Err(ApiError::internal(e.to_string())),
+        }
+    });
+    if body.wait {
+        job.await.map_err(|e| ApiError::internal(e.to_string()))?
+    } else {
         Ok(Json(CreateRunResponse {
             id,
             status: "running".into(),
@@ -647,7 +643,7 @@ async fn kill_run(
 
 fn valid_email(email: &str) -> bool {
     email.len() <= 320
-        && email.contains('@')
+        && email.matches('@').count() == 1
         && !email.starts_with('@')
         && !email.ends_with('@')
         && !email.contains(char::is_whitespace)
@@ -737,10 +733,17 @@ impl ApiError {
             message: message.into(),
         }
     }
-    fn internal(message: impl Into<String>) -> Self {
+    fn unavailable() -> Self {
+        Self {
+            status: StatusCode::SERVICE_UNAVAILABLE,
+            message: "service unavailable".into(),
+        }
+    }
+    fn internal(_message: impl Into<String>) -> Self {
+        tracing::error!("internal service failure");
         Self {
             status: StatusCode::INTERNAL_SERVER_ERROR,
-            message: message.into(),
+            message: "internal service failure".into(),
         }
     }
 }
@@ -777,6 +780,9 @@ mod tests {
             db,
             engine: boxwren::Engine::new().unwrap(),
             inflight: Mutex::new(HashMap::new()),
+            exposed: false,
+            enrollment: None,
+            workers: Arc::new(tokio::sync::Semaphore::new(4)),
             keywarden_url: None,
             limiter: RateLimiter::new(limit, Duration::from_secs(60)),
         })
@@ -967,6 +973,62 @@ mod tests {
         )
         .await;
         assert_eq!(again.status(), StatusCode::CONFLICT);
+    }
+
+    #[tokio::test]
+    async fn invalid_payloads_and_worker_saturation_do_not_persist_runs() {
+        let state = test_state(100);
+        let app = build_app(state.clone(), &[]);
+        for input in ["null", r#"{"email":3}"#, r#"{"email":"a@b@c"}"#] {
+            assert_eq!(
+                send(&app, "POST", "/v1/accounts", None, input)
+                    .await
+                    .status(),
+                StatusCode::BAD_REQUEST
+            );
+        }
+        let key = create_account_key(&app, "user@example.org").await;
+        let who = send(&app, "GET", "/v1/me", Some(&key), "").await;
+        assert!(who.headers().contains_key("x-request-id"));
+        let owner: serde_json::Value = serde_json::from_str(&body_string(who).await).unwrap();
+        assert_eq!(owner["capabilities"]["live_kill"], true);
+        assert!(owner["active_key_id"].is_string());
+        let _busy = state.workers.acquire_many(4).await.unwrap();
+        let response = send(
+            &app,
+            "POST",
+            "/v1/runs",
+            Some(&key),
+            r#"{"wasm_text":"(module)"}"#,
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert!(state.inflight.lock().await.is_empty());
+        assert!(
+            state
+                .db
+                .list_runs(owner["id"].as_str().unwrap())
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[tokio::test]
+    async fn configured_offline_policy_stops_execution() {
+        let mut state = test_state(100);
+        Arc::get_mut(&mut state).unwrap().keywarden_url = Some("http://127.0.0.1:0".into());
+        let app = build_app(state.clone(), &[]);
+        let key = create_account_key(&app, "policy@example.org").await;
+        let response = send(
+            &app,
+            "POST",
+            "/v1/runs",
+            Some(&key),
+            r#"{"wasm_text":"(module)"}"#,
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert!(state.inflight.lock().await.is_empty());
     }
 
     #[tokio::test]

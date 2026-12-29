@@ -437,3 +437,31 @@ fn tempfile_dir() -> PathBuf {
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
+
+#[test]
+fn preview_two_filesystem_decisions() {
+    let dir = tempfile_dir();
+    std::fs::write(dir.join("a"), "hello").unwrap();
+    let mut grants = Grants::default();
+    grants.dirs.push(DirGrant {
+        host: dir.clone(),
+        guest: "/work".into(),
+        writable: false,
+    });
+    let report = run(p2("fs"), grants, vec![], Limits::default());
+    std::fs::remove_dir_all(dir).unwrap();
+    assert!(report.success(), "{report:?}");
+    for (target, decision) in [
+        ("a", Decision::Allowed),
+        ("b", Decision::Denied),
+        ("c", Decision::Denied),
+    ] {
+        assert!(
+            report
+                .events
+                .iter()
+                .any(|e| e.target.ends_with(target) && e.decision == decision),
+            "{report:?}"
+        );
+    }
+}

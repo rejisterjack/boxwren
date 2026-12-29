@@ -9,9 +9,8 @@ use boxwren::{Engine, Entry, Grants, Limits, RunRequest};
 fn random_modules_do_not_panic() {
     let engine = Engine::new().expect("engine");
     let mut rng = 0xB0E5_5EED_u64;
-    for _ in 0..48 {
-        let len = (rng % 2048) as usize;
-        let bytes = next_bytes(&mut rng, len);
+    for index in 0..48 {
+        let bytes = sample(&mut rng, index, 2048);
         execute(&engine, bytes);
     }
     execute(&engine, Vec::new());
@@ -32,9 +31,8 @@ fn longer_random_modules() {
         .unwrap_or(2_000);
     let engine = Engine::new().expect("engine");
     let mut rng = 0xF00D_u64;
-    for _ in 0..iters {
-        let len = (rng % 8192) as usize;
-        let bytes = next_bytes(&mut rng, len);
+    for index in 0..iters {
+        let bytes = sample(&mut rng, index, 8192);
         execute(&engine, bytes);
     }
 }
@@ -57,11 +55,31 @@ fn execute(engine: &Engine, wasm: Vec<u8>) {
     });
 }
 
-fn next_bytes(rng: &mut u64, len: usize) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(len);
-    for _ in 0..len {
-        *rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1);
-        bytes.push(*rng as u8);
+// Always advance the generator on the length draw. Using the low bits and
+// advancing only for bytes made every input after the seventh one empty.
+fn draw(state: &mut u64) -> u32 {
+    *state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+    (*state >> 32) as u32
+}
+
+fn sample(state: &mut u64, index: usize, limit: usize) -> Vec<u8> {
+    let len = draw(state) as usize % limit;
+    let mut bytes: Vec<_> = (0..len).map(|_| draw(state) as u8).collect();
+    if bytes.len() >= 8 {
+        match index % 3 {
+            0 => bytes[..8].copy_from_slice(b"\0asm\x01\0\0\0"),
+            1 => bytes[..8].copy_from_slice(b"\0asm\x0d\0\x01\0"),
+            _ => {}
+        }
     }
     bytes
+}
+
+#[test]
+fn corpus_keeps_varying() {
+    let mut state = 0xF00D;
+    let lengths: std::collections::HashSet<_> = (0..128)
+        .map(|i| sample(&mut state, i, 8192).len())
+        .collect();
+    assert!(lengths.len() > 100);
 }

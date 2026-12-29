@@ -1,26 +1,40 @@
+import { oauthEnabled, mailEnabled, billingEnabled } from "../../../lib/session";
+import { endpoint } from "../../../lib/telemetry";
 import { db } from "../../../lib/db";
 import { gate, isAccount, requireAccount } from "../../../lib/api";
 
 export const runtime = "nodejs";
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const limited = await gate(request);
   if (limited) return limited;
   const account = await requireAccount(request);
   if (!isAccount(account)) return account;
-  return Response.json(account);
+  const [identity] = await db()`SELECT subscription_status FROM identities WHERE account_id=${account.id}`;
+  return Response.json({
+    ...account,
+    verified: !!identity,
+    subscription: identity?.subscription_status,
+    options: { oauth: oauthEnabled(), mail: mailEnabled(), billing: billingEnabled() },
+  });
 }
 
-export async function DELETE(request: Request) {
+async function handleDELETE(request: Request) {
   const limited = await gate(request);
   if (limited) return limited;
   const account = await requireAccount(request);
   if (!isAccount(account)) return account;
   const sql = db();
-  await sql.transaction([
-    sql`DELETE FROM runs WHERE account_id = ${account.id}`,
-    sql`DELETE FROM api_keys WHERE account_id = ${account.id}`,
-    sql`DELETE FROM accounts WHERE id = ${account.id}`,
-  ]);
+  const [blocked] =
+    await sql`SELECT account_id FROM identities WHERE account_id=${account.id} AND (checkout_until>now() OR subscription_status NOT IN ('canceled','incomplete_expired'))`;
+  if (blocked)
+    return new Response("Cancel subscriptions and allow open checkouts to expire before deleting", {
+      status: 409,
+    });
+  await sql`SELECT bw_delete(${account.id})`;
   return new Response(null, { status: 204 });
 }
+
+export const GET = endpoint(handleGET);
+
+export const DELETE = endpoint(handleDELETE);

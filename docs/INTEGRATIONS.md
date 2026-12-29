@@ -63,3 +63,7 @@ the same command, or POST the Undoom document into Undoom’s store API.
 jq '.report' run.json > report.json
 boxwren export-undoom report.json -o .undoom/hosted-run.json
 ```
+
+## Admission failures
+
+A configured Keywarden endpoint must respond within one second. Both hosts accept a successful HTTP response, return 403 on policy 401 or 403, and return 503 for other failures. Neither host forwards response text to clients. The admission request contains the action, account ID and entry name.
