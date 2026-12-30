@@ -15,5 +15,6 @@ with tempfile.TemporaryDirectory() as tmp:
     for name in ["micropython-wasi.wasm", "qjs-wasi.wasm"]:
         assert (crate / "guests" / name).read_bytes() == (root / "crates/boxwren/guests" / name).read_bytes()
     for flags in [[], ["--features", "interpreters"]]:
-        subprocess.run(["cargo", "test", "--lib", *flags, "--", "--test-threads=2"],
+        # Do not compete with interpreter compilation during the 500 ms kill check.
+        subprocess.run(["cargo", "test", "--lib", *flags, "--", "--test-threads=1"],
                        cwd=crate, env=dict(os.environ, CARGO_TARGET_DIR=str(root / "target")), check=True)

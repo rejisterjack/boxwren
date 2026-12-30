@@ -20,6 +20,19 @@ git clone --quiet --local . "$report/source"
 cd "$report/source"
 git checkout -q --detach "$sha"
 git remote set-url origin https://github.com/rejisterjack/boxwren.git
+# Opt in only for a trusted local retry. Never reuse packages or final binaries.
+if [[ -n "${BOXWREN_RETRY_FROM:-}" ]]; then
+  prior="$BOXWREN_RETRY_FROM/source/target"
+  [[ "$prior" = /* && -d "$prior/debug" && -d "$prior/release" ]] || exit 2
+  mkdir target
+  for profile in debug release; do
+    mkdir "target/$profile"
+    for part in deps build .fingerprint; do
+      cp -R "$prior/$profile/$part" "target/$profile/"
+    done
+  done
+  echo "Reused local Cargo build cache" > "$report/cache.log"
+fi
 # Pass only toolchain configuration. Do not inherit service or database secrets.
 exec env -i PATH="$PATH" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" \
   LANG="${LANG:-C.UTF-8}" CI=1 NEXT_TELEMETRY_DISABLED=1 GOMAXPROCS=4 \
@@ -74,7 +87,7 @@ if [[ "$mode" != performance ]]; then
   run workspace cargo test --locked --workspace --no-default-features
 fi
 if [[ "$mode" = full || "$mode" = all || "$mode" = release ]]; then
-  run interpreters cargo test --locked -p boxwren --features interpreters --lib -- --test-threads=2
+  run interpreters cargo test --locked -p boxwren --features interpreters --lib -- --test-threads=1
   run cli cargo test --locked -p boxwren-cli --test cli -- --test-threads=1
   run production cargo build --locked --workspace --release
   run stress env BOXWREN_FUZZ_ITERS=10000 cargo test --locked -p boxwren --test fuzz_smoke --release -- --ignored
