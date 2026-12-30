@@ -1,0 +1,50 @@
+name: "Feature request"
+description: "Propose an improvement to a Boxwren workflow."
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search [existing issues](https://github.com/rejisterjack/boxwren/issues) first. This form is public.
+        Omit guest binaries from private workloads, account keys, host paths and unredacted execution reports. [Report a vulnerability privately](https://github.com/rejisterjack/boxwren/security/advisories/new).
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Affected area"
+      description: "Which part of Boxwren is involved?"
+      options:
+        - "Sandbox runtime"
+        - "Command line"
+        - "Python, Go or C bindings"
+        - "Hosted API"
+        - "Dashboard"
+        - "Other or unsure"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Problem to solve"
+      description: "Who has this problem, and where does the current workflow break down?"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Proposed behavior"
+      description: "Describe the smallest useful change. A sample command, input and result or short user story helps."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "How to verify it"
+      description: "What should the guest be able to do, and which existing limit must stay in force?"
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "Alternatives and compatibility"
+      description: "What workaround have you tried? Could this affect existing installations or stored data?"

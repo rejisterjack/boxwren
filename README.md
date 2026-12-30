@@ -1,6 +1,8 @@
 # Boxwren
 
-Local-first sandbox for untrusted WebAssembly. Boxwren runs a WASI module inside Wasmtime with deny-by-default fuel, memory, wall-clock, filesystem, network, and environment limits, a per-run kill switch, and a stable execution report.
+Local-first sandbox for untrusted WebAssembly. Boxwren runs a WASI module inside Wasmtime with fuel, memory and time limits plus explicit filesystem, network and environment permissions, a per-run kill switch, and a stable execution report.
+
+[Get started](#install) · [Contribute](CONTRIBUTING.md) · [Get help](SUPPORT.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
 
 Boxwren contains execution. [Keywarden](https://github.com/rejisterjack/keywarden) decides whether a tool may be called. [Undoom](https://github.com/rejisterjack/undoom) records and replays failures.
 
@@ -149,3 +151,11 @@ Pushing a `v*` tag by itself does not start a workflow. Both publish jobs requir
 ## License
 
 MIT OR Apache-2.0. See `LICENSE-MIT` and `LICENSE-APACHE`.
+
+## Community
+
+[Report a bug](https://github.com/rejisterjack/boxwren/issues/new?template=bug_report.yml) · [Request a feature](https://github.com/rejisterjack/boxwren/issues/new?template=feature_request.yml) · [Improve the docs](https://github.com/rejisterjack/boxwren/issues/new?template=documentation.yml)
+
+Read the [contribution guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md). For sensitive findings, [report privately](https://github.com/rejisterjack/boxwren/security/advisories/new).
+
+[Release verification](docs/status/RELEASE_VERIFICATION.md) · [Project status](docs/status/PROJECT_STATUS_REPORT.md) · [Apache-2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT)

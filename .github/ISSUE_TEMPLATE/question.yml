@@ -1,0 +1,38 @@
+name: "Usage question"
+description: "Ask how to set up or use Boxwren."
+title: "[Question] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search [existing issues](https://github.com/rejisterjack/boxwren/issues) first. This form is public.
+        Omit guest binaries from private workloads, account keys, host paths and unredacted execution reports. [Report a vulnerability privately](https://github.com/rejisterjack/boxwren/security/advisories/new).
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Affected area"
+      description: "Which part of Boxwren is involved?"
+      options:
+        - "Sandbox runtime"
+        - "Command line"
+        - "Python, Go or C bindings"
+        - "Hosted API"
+        - "Dashboard"
+        - "Other or unsure"
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Include the version, platform and the result you need.
+    validations:
+      required: true
+  - type: textarea
+    id: attempts
+    attributes:
+      label: What have you tried?
+      description: Link any guides you followed and give a small, sanitized example.
+    validations:
+      required: true
