@@ -1,0 +1,1627 @@
+[
+  {
+    "id": "boxwren-001",
+    "feature": "CORE-01 — Reusable Wasmtime engine, isolated stores and parameterless WAT/Wasm exports",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/0",
+    "source_doc": "SHIP_REPORT.md:198 § CORE-01 · README.md:28-50 Library",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren/src/lib.rs",
+      "crates/boxwren/src/engine.rs",
+      "crates/boxwren/src/run.rs"
+    ],
+    "verification": [
+      "crates/boxwren/tests/ship_core.rs",
+      "crates/boxwren/src/engine.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-002",
+    "feature": "WASI-01 — Preview 1 commands, arguments and exit codes",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/1",
+    "source_doc": "docs/ARCHITECTURE.md:35-39 WASI",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren/src/wasi.rs",
+      "crates/boxwren/src/run.rs"
+    ],
+    "verification": [
+      "crates/boxwren/tests/ship_core.rs",
+      "crates/boxwren/src/engine.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-003",
+    "feature": "WASI-02 — Preview 2 binary components through wasi:cli/run",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/2",
+    "source_doc": "docs/ARCHITECTURE.md:41 WASI",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren/src/run.rs",
+      "crates/boxwren/src/wasi.rs"
+    ],
+    "verification": [
+      "crates/boxwren/tests/ship_core.rs",
+      "crates/boxwren/src/engine.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-004",
+    "feature": "CACHE-01 — Cache compiled core modules and compile components per request",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/3",
+    "source_doc": "docs/ARCHITECTURE.md:7-15 Process shape",
+    "tasks": [
+      "BW-004"
+    ],
+    "implementation": [
+      "crates/boxwren/src/engine.rs",
+      "crates/boxwren/src/wasi.rs",
+      "docs/ARCHITECTURE.md"
+    ],
+    "verification": [
+      "crates/boxwren/tests/ship_core.rs",
+      "crates/boxwren/src/engine.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-005",
+    "feature": "CORE-02 — Per-run cross-thread kill and sibling isolation",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/4",
+    "source_doc": "SHIP_REPORT.md:253 § CORE-02 · docs/THREAT_MODEL.md:25-36 What the sandbox stops",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren/src/engine.rs",
+      "crates/boxwren/src/run.rs"
+    ],
+    "verification": [
+      "crates/boxwren/tests/ship_core.rs",
+      "crates/boxwren/src/engine.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-006",
+    "feature": "SANDBOX-01 — Default filesystem denial and named path journal",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/5",
+    "source_doc": "SHIP_REPORT.md:307 § SANDBOX-01 · docs/ARCHITECTURE.md:39 WASI · SHIP_REPORT.md:334-339 Test cases",
+    "tasks": [
+      "BW-002",
+      "BW-003",
+      "BW-005"
+    ],
+    "implementation": [
+      "crates/boxwren/src/caps.rs",
+      "crates/boxwren/src/wasi.rs",
+      "crates/boxwren/src/lib.rs",
+      "crates/boxwren/src/journal.rs",
+      "crates/boxwren/src/run.rs",
+      "crates/boxwren/src/wasi_p2_fs.rs"
+    ],
+    "verification": [
+      "crates/boxwren/tests/grants.rs",
+      "crates/boxwren/tests/ship_core.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-007",
+    "feature": "SANDBOX-02 — Read-only by default, writable directory grants, preflight and traversal checks",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/6",
+    "source_doc": "SHIP_REPORT.md:362 § SANDBOX-02 · README.md:66 CLI",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren/src/caps.rs",
+      "crates/boxwren/src/wasi.rs"
+    ],
+    "verification": [
+      "crates/boxwren/tests/grants.rs",
+      "crates/boxwren/tests/ship_core.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-008",
+    "feature": "SANDBOX-03 — Default socket denial, IP or hostname grants, optional port and DNS gating",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/7",
+    "source_doc": "SHIP_REPORT.md:417 § SANDBOX-03 · docs/THREAT_MODEL.md:40-43 Residual notes",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren/src/caps.rs",
+      "crates/boxwren/src/wasi.rs"
+    ],
+    "verification": [
+      "crates/boxwren/tests/grants.rs",
+      "crates/boxwren/tests/ship_core.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-009",
+    "feature": "SANDBOX-04 — Explicit environment copy or assignment, no inheritance and name-only injection events",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/8",
+    "source_doc": "SHIP_REPORT.md:471 § SANDBOX-04 · docs/ARCHITECTURE.md:45 WASI",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren/src/caps.rs",
+      "crates/boxwren/src/wasi.rs"
+    ],
+    "verification": [
+      "crates/boxwren/tests/grants.rs",
+      "crates/boxwren/tests/ship_core.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-010",
+    "feature": "SANDBOX-05 — Preserve and warn on root and home mounts",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/9",
+    "source_doc": "SHIP_REPORT.md:525 § SANDBOX-05 · README.md:78 Report",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren/src/caps.rs",
+      "crates/boxwren/src/report.rs"
+    ],
+    "verification": [
+      "crates/boxwren/tests/grants.rs",
+      "crates/boxwren/tests/ship_core.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-011",
+    "feature": "LIMITS-01 — Default fuel, linear memory, wall, stdio and input size caps",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/10",
+    "source_doc": "SHIP_REPORT.md:579 § LIMITS-01 · README.md:52 Library",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren/src/limits.rs",
+      "crates/boxwren/src/run.rs",
+      "crates/boxwren/src/limiter.rs",
+      "crates/boxwren/src/capture.rs"
+    ],
+    "verification": [
+      "crates/boxwren/tests/ship_core.rs",
+      "crates/boxwren/tests/fuzz_smoke.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-012",
+    "feature": "STORE-01 — Store ceilings of eight instances, four memories and eight tables",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/11",
+    "source_doc": "docs/ARCHITECTURE.md:19-27 Limits",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren/src/limits.rs",
+      "crates/boxwren/src/limiter.rs"
+    ],
+    "verification": [
+      "crates/boxwren/tests/ship_core.rs",
+      "crates/boxwren/tests/fuzz_smoke.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-013",
+    "feature": "TIME-01 — Whole guest wall-time guarantee",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/12",
+    "source_doc": "VISION.md:15-21 What Boxwren does · docs/THREAT_MODEL.md:25-36",
+    "tasks": [
+      "BW-001",
+      "BW-005"
+    ],
+    "implementation": [
+      "crates/boxwren/src/run.rs",
+      "crates/boxwren/src/wasi.rs",
+      "crates/boxwren/src/interpreters.rs",
+      "docs/ARCHITECTURE.md",
+      "docs/THREAT_MODEL.md"
+    ],
+    "verification": [
+      "crates/boxwren/tests/ship_core.rs",
+      "crates/boxwren/tests/fuzz_smoke.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-014",
+    "feature": "LIMITS-02 — Differentiate explicit kills, timeouts and fuel exhaustion",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/13",
+    "source_doc": "SHIP_REPORT.md:635 § LIMITS-02 · README.md:50 Library",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren/src/run.rs",
+      "crates/boxwren/src/lib.rs"
+    ],
+    "verification": [
+      "crates/boxwren/tests/ship_core.rs",
+      "crates/boxwren/tests/fuzz_smoke.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-015",
+    "feature": "REPORT-01 — Schema v1 JSON and text, seven outcomes, output, usage, warnings and decisions",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/14",
+    "source_doc": "SHIP_REPORT.md:689 § REPORT-01 · README.md:72-78 Report",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren/src/report.rs",
+      "crates/boxwren/src/run.rs"
+    ],
+    "verification": [
+      "crates/boxwren/tests/ship_core.rs",
+      "crates/boxwren/tests/fuzz_smoke.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-016",
+    "feature": "HOOKS-01 — Embedder preflight and policy rejection before execution",
+    "phase": "Phase 1 · Runtime",
+    "source": "docs/status/project-status.json#/15",
+    "source_doc": "SHIP_REPORT.md:742 § HOOKS-01 · docs/INTEGRATIONS.md:18-29 Keywarden",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren/src/hooks.rs",
+      "crates/boxwren/src/run.rs",
+      "crates/boxwren/examples/keywarden_preflight.rs"
+    ],
+    "verification": [
+      "crates/boxwren/tests/ship_core.rs",
+      "crates/boxwren/tests/fuzz_smoke.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-017",
+    "feature": "CLI-01 — Local run, entry selection, limits, grants, command argv, ready signal, Ctrl-C and exit codes",
+    "phase": "Phase 2 · CLI and SDKs",
+    "source": "docs/status/project-status.json#/16",
+    "source_doc": "SHIP_REPORT.md:796 § CLI-01 · README.md:54-68 CLI",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren-cli/src/main.rs"
+    ],
+    "verification": [
+      "crates/boxwren-cli/tests/cli.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-018",
+    "feature": "CLI-02 — Embedded secret, socket and memory probes with nonzero failure exit",
+    "phase": "Phase 2 · CLI and SDKs",
+    "source": "docs/status/project-status.json#/17",
+    "source_doc": "SHIP_REPORT.md:850 § CLI-02 · VISION.md:53-55 Success criteria",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren-cli/build.rs",
+      "crates/boxwren-cli/src/main.rs"
+    ],
+    "verification": [
+      "crates/boxwren-cli/tests/cli.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-019",
+    "feature": "CLI-03 — Undoom v1 tool step and report metadata to stdout or file",
+    "phase": "Phase 2 · CLI and SDKs",
+    "source": "docs/status/project-status.json#/18",
+    "source_doc": "SHIP_REPORT.md:904 § CLI-03 · docs/INTEGRATIONS.md:31-65 Undoom",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren-cli/src/main.rs"
+    ],
+    "verification": [
+      "crates/boxwren-cli/tests/cli.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-020",
+    "feature": "CLI-04 — Feature-gated run-py and run-js under WASI",
+    "phase": "Phase 2 · CLI and SDKs",
+    "source": "docs/status/project-status.json#/19",
+    "source_doc": "SHIP_REPORT.md:957 § CLI-04 · guests/interpreters/README.md:3-10",
+    "tasks": [
+      "BW-007",
+      "BW-008"
+    ],
+    "implementation": [
+      "crates/boxwren-cli/Cargo.toml",
+      "crates/boxwren-cli/src/main.rs",
+      "crates/boxwren/src/interpreters.rs",
+      "crates/boxwren/src/wasi.rs",
+      "guests/interpreters/README.md",
+      "crates/boxwren/Cargo.toml"
+    ],
+    "verification": [
+      "crates/boxwren-cli/tests/cli.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-021",
+    "feature": "SIG-01 — Ctrl-C interrupts both script commands",
+    "phase": "Phase 2 · CLI and SDKs",
+    "source": "docs/status/project-status.json#/20",
+    "source_doc": "SHIP_REPORT.md:991 CLI-04 Test cases",
+    "tasks": [
+      "BW-006"
+    ],
+    "implementation": [
+      "crates/boxwren-cli/src/main.rs",
+      "crates/boxwren/src/interpreters.rs",
+      "crates/boxwren/src/run.rs",
+      "crates/boxwren/src/engine.rs"
+    ],
+    "verification": [
+      "crates/boxwren-cli/tests/cli.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-022",
+    "feature": "BIND-01 — Python Engine, kill, grant and limit overrides, GIL release and report dictionary",
+    "phase": "Phase 2 · CLI and SDKs",
+    "source": "docs/status/project-status.json#/21",
+    "source_doc": "SHIP_REPORT.md:2659 § BIND-01 · crates/boxwren-py/README.md:17-28 Use",
+    "tasks": [
+      "BW-010"
+    ],
+    "implementation": [
+      "crates/boxwren-py/src/lib.rs",
+      "crates/boxwren-py/pyproject.toml",
+      "crates/boxwren-py/README.md",
+      "README.md"
+    ],
+    "verification": [
+      "crates/boxwren-py/tests/test_consumer.py"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-023",
+    "feature": "BIND-03 — C engine, execution, kill and JSON ownership API",
+    "phase": "Phase 2 · CLI and SDKs",
+    "source": "docs/status/project-status.json#/22",
+    "source_doc": "SHIP_REPORT.md:2769 § BIND-03 · bindings/go/README.md:31-44 Build",
+    "tasks": [
+      "BW-009"
+    ],
+    "implementation": [
+      "crates/boxwren-ffi/Cargo.toml",
+      "crates/boxwren-ffi/src/lib.rs",
+      "crates/boxwren-ffi/include/boxwren.h",
+      "bindings/go/boxwren.go",
+      "bindings/go/README.md"
+    ],
+    "verification": [
+      "crates/boxwren-ffi/tests/consumer.c"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-024",
+    "feature": "BIND-02 — Go cgo New, Close, Execute, ExecuteWith and goroutine kill",
+    "phase": "Phase 2 · CLI and SDKs",
+    "source": "docs/status/project-status.json#/23",
+    "source_doc": "SHIP_REPORT.md:2714 § BIND-02 · bindings/go/README.md:5-38 Use and Build",
+    "tasks": [
+      "BW-009"
+    ],
+    "implementation": [
+      "bindings/go/boxwren.go",
+      "crates/boxwren-ffi/include/boxwren.h",
+      "bindings/go/README.md",
+      "crates/boxwren-ffi/src/lib.rs"
+    ],
+    "verification": [
+      "bindings/go/boxwren_test.go"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-025",
+    "feature": "DATA-02 — Initialize persistent SQLite accounts, keys and runs on startup",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/24",
+    "source_doc": "SHIP_REPORT.md:145 § DATA-02 · docs/HOSTED.md:59-63 Self-host",
+    "tasks": [
+      "BW-018"
+    ],
+    "implementation": [
+      "crates/boxwren-server/src/main.rs",
+      "crates/boxwren-server/src/db.rs"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "tests/restore_check.sh"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-026",
+    "feature": "DATA-01 — Neon accounts, keys, JSONB reports, history index and rate buckets",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/25",
+    "source_doc": "SHIP_REPORT.md:90 § DATA-01 · docs/HOSTED.md:3-17 Database",
+    "tasks": [],
+    "implementation": [
+      "web/db/schema.sql",
+      "web/lib/db.ts",
+      "web/app/v1/runs/route.ts",
+      "web/lib/api.ts"
+    ],
+    "verification": [
+      "tests/restore_check.sh",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-027",
+    "feature": "GAP-01 — Document idempotent Neon setup",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/26",
+    "source_doc": "SHIP_REPORT.md:3257 § GAP-01",
+    "tasks": [],
+    "implementation": [
+      "docs/HOSTED.md",
+      "web/db/schema.sql"
+    ],
+    "verification": [
+      "tests/restore_check.sh",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-028",
+    "feature": "WEB-01 — Require server-side DATABASE_URL at Next boot and DB access",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/27",
+    "source_doc": "SHIP_REPORT.md:2161 § WEB-01",
+    "tasks": [],
+    "implementation": [
+      "web/instrumentation.ts",
+      "web/lib/env.ts",
+      "web/lib/db.ts",
+      "web/.env.example"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-029",
+    "feature": "API-01 — Public GET /healthz on both hosts outside quotas",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/28",
+    "source_doc": "SHIP_REPORT.md:1013 § API-01 · docs/openapi.yaml:14-24 Health",
+    "tasks": [
+      "BW-022"
+    ],
+    "implementation": [
+      "crates/boxwren-server/src/main.rs",
+      "web/app/healthz/route.ts",
+      "crates/boxwren-server/src/db.rs",
+      "web/app/readyz/route.ts",
+      "web/lib/telemetry.ts",
+      "web/lib/cli.ts"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-030",
+    "feature": "RATE-01 — Configurable local request window, hashed header or shared anonymous bucket and 429",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/29",
+    "source_doc": "SHIP_REPORT.md:1675 § RATE-01 · docs/HOSTED.md:49-57 CORS and rate limits",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren-server/src/main.rs"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-031",
+    "feature": "RATE-02 — Shared Neon minute counter and 60-request gate",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/30",
+    "source_doc": "SHIP_REPORT.md:1728 § RATE-02 · docs/HOSTED.md:45-47 CORS and rate limits",
+    "tasks": [
+      "BW-019"
+    ],
+    "implementation": [
+      "web/lib/api.ts",
+      "web/db/schema.sql",
+      "web/app/v1/accounts/route.ts",
+      "web/app/v1/runs/route.ts",
+      "web/lib/cli.ts",
+      "web/lib/demo.ts"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-032",
+    "feature": "CORS-01 — Local default and configurable origins, preflight including DELETE",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/31",
+    "source_doc": "SHIP_REPORT.md:1835 § CORS-01 · docs/HOSTED.md:49-55 CORS and rate limits",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren-server/src/main.rs"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-033",
+    "feature": "SEC-01 — Axum nosniff, frame denial and referrer controls",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/32",
+    "source_doc": "SHIP_REPORT.md:1889 § SEC-01",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren-server/src/main.rs"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-034",
+    "feature": "SEC-02 — Site response headers, permissions and powered-by suppression",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/33",
+    "source_doc": "SHIP_REPORT.md:1941 § SEC-02",
+    "tasks": [],
+    "implementation": [
+      "web/next.config.mjs"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-035",
+    "feature": "AUTH-01 — Normalize email, create account and one-time default key, reject duplicates",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/34",
+    "source_doc": "SHIP_REPORT.md:1067 § AUTH-01 · docs/openapi.yaml:25-47 Accounts",
+    "tasks": [
+      "BW-015",
+      "BW-016"
+    ],
+    "implementation": [
+      "crates/boxwren-server/src/main.rs",
+      "crates/boxwren-server/src/db.rs",
+      "web/app/v1/accounts/route.ts",
+      "web/lib/email.ts",
+      "web/lib/db.ts",
+      "web/lib/validation.ts"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-036",
+    "feature": "AUTH-02 — Resolve hashed bearer keys and GET current account",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/35",
+    "source_doc": "SHIP_REPORT.md:1125 § AUTH-02 · docs/openapi.yaml:48-61 Current account",
+    "tasks": [],
+    "implementation": [
+      "web/lib/api.ts",
+      "web/app/v1/me/route.ts",
+      "crates/boxwren-server/src/main.rs",
+      "crates/boxwren-server/src/db.rs"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-037",
+    "feature": "AUTH-03 — Issue named keys and list owner metadata without secrets",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/36",
+    "source_doc": "SHIP_REPORT.md:1180 § AUTH-03 · docs/openapi.yaml:71-110 Keys",
+    "tasks": [],
+    "implementation": [
+      "web/app/v1/keys/route.ts",
+      "crates/boxwren-server/src/main.rs",
+      "crates/boxwren-server/src/db.rs"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-038",
+    "feature": "AUTH-05 — Confirm and delete account, keys and reports",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/37",
+    "source_doc": "SHIP_REPORT.md:1289 § AUTH-05 · docs/openapi.yaml:62-70 Delete account",
+    "tasks": [],
+    "implementation": [
+      "web/app/dashboard/page.tsx",
+      "web/app/v1/me/route.ts",
+      "crates/boxwren-server/src/main.rs",
+      "crates/boxwren-server/src/db.rs"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-039",
+    "feature": "AUTH-06 — Revoke an owned key while preserving the last key",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/38",
+    "source_doc": "SHIP_REPORT.md:1346 § AUTH-06 · docs/openapi.yaml:111-130 Revoke",
+    "tasks": [
+      "BW-012",
+      "BW-013"
+    ],
+    "implementation": [
+      "web/app/v1/keys/[id]/route.ts",
+      "crates/boxwren-server/src/main.rs",
+      "crates/boxwren-server/src/db.rs",
+      "web/app/dashboard/page.tsx",
+      "web/db/schema.sql",
+      "web/db/migrations/001_key_mutations.sql"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-040",
+    "feature": "API-02 — Optional Keywarden account and entry admission before run, deny non-2xx",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/39",
+    "source_doc": "SHIP_REPORT.md:2049 § API-02 · docs/INTEGRATIONS.md:23-29 Keywarden",
+    "tasks": [
+      "BW-020"
+    ],
+    "implementation": [
+      "crates/boxwren-server/src/main.rs",
+      "crates/boxwren-server/src/policy.rs",
+      "web/app/v1/runs/route.ts",
+      "web/lib/policy.ts",
+      "docs/INTEGRATIONS.md",
+      "web/lib/run.ts"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-041",
+    "feature": "SEC-03 — Hosted resource clamping, input limits and guest argument separation",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/40",
+    "source_doc": "SHIP_REPORT.md:2008 § SEC-03 Expected behavior",
+    "tasks": [
+      "BW-014"
+    ],
+    "implementation": [
+      "web/lib/hosted-command.ts",
+      "web/lib/run.ts",
+      "web/app/v1/runs/route.ts",
+      "web/lib/validation.ts"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-042",
+    "feature": "RUN-01 — Submit WAT or base64, execute, store and list the latest 100 summaries",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/41",
+    "source_doc": "SHIP_REPORT.md:1402 § RUN-01 · docs/openapi.yaml:157-192 Runs",
+    "tasks": [
+      "BW-016",
+      "BW-019"
+    ],
+    "implementation": [
+      "crates/boxwren-server/src/main.rs",
+      "crates/boxwren-server/src/db.rs",
+      "web/app/v1/runs/route.ts",
+      "web/lib/run.ts",
+      "web/lib/cli.ts",
+      "web/lib/demo.ts"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-043",
+    "feature": "RUN-02 — Fetch an owned run and report by ID or return 404",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/42",
+    "source_doc": "SHIP_REPORT.md:1459 § RUN-02 · docs/openapi.yaml:193-208 Run detail",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren-server/src/main.rs",
+      "crates/boxwren-server/src/db.rs",
+      "web/app/v1/runs/[id]/route.ts"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-044",
+    "feature": "RUN-03 — Local wait=false, background execution, owner kill and status polling",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/43",
+    "source_doc": "SHIP_REPORT.md:1513 § RUN-03 · docs/HOSTED.md:19-43 Run locally",
+    "tasks": [
+      "BW-018"
+    ],
+    "implementation": [
+      "crates/boxwren-server/src/main.rs",
+      "crates/boxwren-server/src/db.rs"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-045",
+    "feature": "RUN-04 — Scope lists, detail and live kill by account",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/44",
+    "source_doc": "SHIP_REPORT.md:1566 § RUN-04",
+    "tasks": [],
+    "implementation": [
+      "crates/boxwren-server/src/db.rs",
+      "crates/boxwren-server/src/main.rs",
+      "web/app/v1/runs/route.ts",
+      "web/app/v1/runs/[id]/route.ts"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-046",
+    "feature": "RUN-05 — Public synchronous execution only, ignored grants, 400 async and 409 kill",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/45",
+    "source_doc": "SHIP_REPORT.md:1621 § RUN-05 · docs/HOSTED.md:3-7 Public API",
+    "tasks": [],
+    "implementation": [
+      "web/lib/run.ts",
+      "web/lib/hosted-command.ts",
+      "web/app/v1/runs/[id]/kill/route.ts"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-047",
+    "feature": "GAP-03 — OpenAPI parity across both services",
+    "phase": "Phase 3 · HTTP services",
+    "source": "docs/status/project-status.json#/46",
+    "source_doc": "SHIP_REPORT.md:3365 § GAP-03 · docs/openapi.yaml:13-222 Paths",
+    "tasks": [
+      "BW-023"
+    ],
+    "implementation": [
+      "docs/openapi.yaml",
+      "crates/boxwren-server/src/main.rs",
+      "web/app/v1/demo/route.ts",
+      "web/lib/run.ts",
+      "docs/HOSTED.md",
+      "web/package.json"
+    ],
+    "verification": [
+      "tests/check_service.py",
+      "web/tests/api/contract.test.mts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-048",
+    "feature": "WEB-02 — Production CLI download, tracing and runtime staging",
+    "phase": "Phase 4 · Web experience",
+    "source": "docs/status/project-status.json#/47",
+    "source_doc": "SHIP_REPORT.md:2216 § WEB-02",
+    "tasks": [
+      "BW-024"
+    ],
+    "implementation": [
+      "web/package.json",
+      "web/scripts/fetch-boxwren.mjs",
+      "web/next.config.mjs",
+      "web/lib/cli.ts",
+      "web/lib/demo.ts",
+      "web/scripts/cli-assets.json"
+    ],
+    "verification": [
+      "web/tests/api/contract.test.mts",
+      "web/lib/demo.test.ts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-049",
+    "feature": "API-03 — Public demo with secret, loop, network, clean and SIGINT variants",
+    "phase": "Phase 4 · Web experience",
+    "source": "docs/status/project-status.json#/48",
+    "source_doc": "SHIP_REPORT.md:2105 § API-03 · docs/openapi.yaml:131-156 Demo",
+    "tasks": [
+      "BW-025"
+    ],
+    "implementation": [
+      "web/app/v1/demo/route.ts",
+      "web/lib/demo.ts",
+      "web/lib/demo-report.ts",
+      "web/lib/validation.ts",
+      "docs/openapi.yaml"
+    ],
+    "verification": [
+      "web/tests/api/contract.test.mts",
+      "web/lib/demo.test.ts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-050",
+    "feature": "RATE-03 — Per-process demo IP window of 30 requests per minute",
+    "phase": "Phase 4 · Web experience",
+    "source": "docs/status/project-status.json#/49",
+    "source_doc": "SHIP_REPORT.md:1782 § RATE-03",
+    "tasks": [],
+    "implementation": [
+      "web/app/v1/demo/route.ts"
+    ],
+    "verification": [
+      "web/tests/api/contract.test.mts",
+      "web/lib/demo.test.ts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-051",
+    "feature": "UI-01 — Dark home, telemetry, anchors and dashboard links",
+    "phase": "Phase 4 · Web experience",
+    "source": "docs/status/project-status.json#/50",
+    "source_doc": "SHIP_REPORT.md:2272 § UI-01",
+    "tasks": [
+      "BW-028"
+    ],
+    "implementation": [
+      "web/app/page.tsx",
+      "web/app/globals.css",
+      "web/app/components/Navbar.tsx",
+      "web/package.json",
+      "web/package-lock.json",
+      "web/playwright.config.ts"
+    ],
+    "verification": [
+      "web/tests/e2e/base.spec.ts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-052",
+    "feature": "UI-02 — Interactive hero scenarios, report, JSON, failure state and kill example",
+    "phase": "Phase 4 · Web experience",
+    "source": "docs/status/project-status.json#/51",
+    "source_doc": "SHIP_REPORT.md:2327 § UI-02",
+    "tasks": [
+      "BW-029"
+    ],
+    "implementation": [
+      "web/app/components/HeroSandbox.tsx",
+      "web/lib/demo.ts"
+    ],
+    "verification": [
+      "web/tests/e2e/base.spec.ts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-053",
+    "feature": "UI-03 — Interactive install tabs, benchmark toggle, capabilities, safety stack and threat filters",
+    "phase": "Phase 4 · Web experience",
+    "source": "docs/status/project-status.json#/52",
+    "source_doc": "SHIP_REPORT.md:2382 § UI-03",
+    "tasks": [],
+    "implementation": [
+      "web/app/page.tsx",
+      "web/app/components/InstallTabs.tsx",
+      "web/app/components/BenchmarkChart.tsx",
+      "web/app/components/BentoFeatures.tsx",
+      "web/app/components/SafetyStack.tsx",
+      "web/app/components/ThreatModelMatrix.tsx"
+    ],
+    "verification": [
+      "web/tests/e2e/base.spec.ts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-054",
+    "feature": "GUIDE-01 — Copyable Python, framework, Rust, CLI and Go getting-started examples",
+    "phase": "Phase 4 · Web experience",
+    "source": "docs/status/project-status.json#/53",
+    "source_doc": "SHIP_REPORT.md:2382-2405 UI-03 Install · README.md:28-48 Library",
+    "tasks": [
+      "BW-026"
+    ],
+    "implementation": [
+      "web/app/components/InstallTabs.tsx",
+      "crates/boxwren-py/src/lib.rs",
+      "crates/boxwren/src/run.rs",
+      "crates/boxwren/src/limits.rs",
+      "bindings/go/boxwren.go",
+      "web/app/components/BentoFeatures.tsx"
+    ],
+    "verification": [
+      "tests/check_examples.py"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-055",
+    "feature": "GUIDE-02 — Reproducible web benchmark instructions",
+    "phase": "Phase 4 · Web experience",
+    "source": "docs/status/project-status.json#/54",
+    "source_doc": "VISION.md:53-57 Success criteria · docs/BENCHMARKS.md:45-54 How to repeat",
+    "tasks": [
+      "BW-027"
+    ],
+    "implementation": [
+      "web/app/components/BenchmarkChart.tsx",
+      "crates/boxwren/examples/startup.rs",
+      "docs/BENCHMARKS.md",
+      "web/app/page.tsx"
+    ],
+    "verification": [
+      "crates/boxwren/examples/startup.rs"
+    ],
+    "status": "manual_review"
+  },
+  {
+    "id": "boxwren-056",
+    "feature": "UI-04 — Dashboard signup, paste and restore key, issue and copy, WAT run, history and JSON",
+    "phase": "Phase 4 · Web experience",
+    "source": "docs/status/project-status.json#/55",
+    "source_doc": "SHIP_REPORT.md:2440 § UI-04",
+    "tasks": [
+      "BW-030",
+      "BW-028"
+    ],
+    "implementation": [
+      "web/app/dashboard/page.tsx",
+      "web/db/schema.sql",
+      "web/lib/dashboard-client.ts",
+      "web/app/privacy/page.tsx",
+      "web/package.json",
+      "web/package-lock.json"
+    ],
+    "verification": [
+      "web/tests/e2e/base.spec.ts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-057",
+    "feature": "AUTH-04 — Local sign-out clears the saved key and view without deleting the account",
+    "phase": "Phase 4 · Web experience",
+    "source": "docs/status/project-status.json#/56",
+    "source_doc": "SHIP_REPORT.md:1235 § AUTH-04",
+    "tasks": [],
+    "implementation": [
+      "web/app/dashboard/page.tsx",
+      "web/app/privacy/page.tsx"
+    ],
+    "verification": [
+      "web/tests/e2e/base.spec.ts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-058",
+    "feature": "UI-05 — Navigation, mobile menu, scroll tracking, footer and SEO",
+    "phase": "Phase 4 · Web experience",
+    "source": "docs/status/project-status.json#/57",
+    "source_doc": "SHIP_REPORT.md:2496 § UI-05",
+    "tasks": [
+      "BW-028"
+    ],
+    "implementation": [
+      "web/app/components/Navbar.tsx",
+      "web/app/layout.tsx",
+      "web/package.json",
+      "web/package-lock.json",
+      "web/playwright.config.ts"
+    ],
+    "verification": [
+      "web/tests/e2e/base.spec.ts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-059",
+    "feature": "META-01 — Icons, manifest, theme color, Open Graph and Twitter card",
+    "phase": "Phase 4 · Web experience",
+    "source": "docs/status/project-status.json#/58",
+    "source_doc": "SHIP_REPORT.md:3201 § META-01",
+    "tasks": [],
+    "implementation": [
+      "web/app/layout.tsx",
+      "web/public/manifest.json"
+    ],
+    "verification": [
+      "web/tests/e2e/base.spec.ts"
+    ],
+    "status": "manual_review"
+  },
+  {
+    "id": "boxwren-060",
+    "feature": "UI-06 — Privacy and terms pages with data and sandbox boundaries",
+    "phase": "Phase 4 · Web experience",
+    "source": "docs/status/project-status.json#/59",
+    "source_doc": "SHIP_REPORT.md:2552 § UI-06",
+    "tasks": [],
+    "implementation": [
+      "web/app/privacy/page.tsx",
+      "web/app/terms/page.tsx",
+      "web/app/layout.tsx"
+    ],
+    "verification": [
+      "web/tests/e2e/base.spec.ts"
+    ],
+    "status": "manual_review"
+  },
+  {
+    "id": "boxwren-061",
+    "feature": "UI-07 — Custom 404 with Home and Dashboard recovery",
+    "phase": "Phase 4 · Web experience",
+    "source": "docs/status/project-status.json#/60",
+    "source_doc": "SHIP_REPORT.md:2606 § UI-07",
+    "tasks": [],
+    "implementation": [
+      "web/app/not-found.tsx"
+    ],
+    "verification": [
+      "web/tests/e2e/base.spec.ts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-062",
+    "feature": "GAP-02 — Branded render error recovery and global failure coverage",
+    "phase": "Phase 4 · Web experience",
+    "source": "docs/status/project-status.json#/61",
+    "source_doc": "SHIP_REPORT.md:3312 § GAP-02",
+    "tasks": [
+      "BW-031"
+    ],
+    "implementation": [
+      "web/app/error.tsx",
+      "web/app/layout.tsx",
+      "web/app/global-error.tsx",
+      "web/app/globals.css"
+    ],
+    "verification": [
+      "web/scripts/check-recovery.mjs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-063",
+    "feature": "DOC-01 — Publish threat boundaries, non-goals and architecture",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/62",
+    "source_doc": "VISION.md:53-64 Success criteria and non-goals",
+    "tasks": [],
+    "implementation": [
+      "README.md",
+      "docs/THREAT_MODEL.md",
+      "docs/ARCHITECTURE.md"
+    ],
+    "verification": [
+      "scripts/verify-release.sh"
+    ],
+    "status": "manual_review"
+  },
+  {
+    "id": "boxwren-064",
+    "feature": "BENCH-01 — Warm engine, cold CLI and Docker methodology and results",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/63",
+    "source_doc": "VISION.md:53-56 Success criteria",
+    "tasks": [],
+    "implementation": [
+      "docs/BENCHMARKS.md",
+      "crates/boxwren/examples/startup.rs"
+    ],
+    "verification": [
+      "crates/boxwren/examples/startup.rs"
+    ],
+    "status": "manual_review"
+  },
+  {
+    "id": "boxwren-065",
+    "feature": "OSS-01 — Public source and dual licensing",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/64",
+    "source_doc": "VISION.md:58 Success criteria",
+    "tasks": [],
+    "implementation": [
+      "Cargo.toml",
+      "LICENSE-MIT",
+      "LICENSE-APACHE"
+    ],
+    "verification": [
+      "scripts/verify-release.sh"
+    ],
+    "status": "manual_review"
+  },
+  {
+    "id": "boxwren-066",
+    "feature": "TEST-01 — Rust unit, guest, CLI, binding and server regressions",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/65",
+    "source_doc": "SHIP_REPORT.md:3036 § TEST-01",
+    "tasks": [],
+    "implementation": [
+      ".github/workflows/ci.yml",
+      "crates/boxwren/src/lib.rs",
+      "crates/boxwren-server/src/main.rs"
+    ],
+    "verification": [
+      "scripts/verify-release.sh"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-067",
+    "feature": "TEST-02 — Node email, demo parser and hosted argv tests",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/66",
+    "source_doc": "SHIP_REPORT.md:3093 § TEST-02",
+    "tasks": [
+      "BW-011"
+    ],
+    "implementation": [
+      "web/package.json",
+      "web/package-lock.json",
+      "web/tsconfig.json",
+      "web/tsconfig.tests.json",
+      "web/eslint.config.mjs"
+    ],
+    "verification": [
+      "web/lib/demo.test.ts",
+      "web/lib/email.test.ts",
+      "web/lib/limits.test.ts",
+      "web/lib/run.test.ts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-068",
+    "feature": "FUZZ-01 — Short randomized module smoke suite with optional long run",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/67",
+    "source_doc": "SHIP_REPORT.md:3149 § FUZZ-01",
+    "tasks": [],
+    "implementation": [
+      ".github/workflows/ci.yml"
+    ],
+    "verification": [
+      "crates/boxwren/tests/fuzz_smoke.rs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-069",
+    "feature": "DEVOPS-01 — Main-push CI for Rust, audit, web and Go",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/68",
+    "source_doc": "SHIP_REPORT.md:2823 § DEVOPS-01 · README.md:120-124 CI/CD",
+    "tasks": [
+      "BW-034"
+    ],
+    "implementation": [
+      ".github/workflows/ci.yml",
+      "deny.toml",
+      ".github/workflows/release.yml",
+      ".github/workflows/python-wheels.yml",
+      "README.md",
+      "docs/HOSTED.md"
+    ],
+    "verification": [
+      "tests/release_checks.py",
+      "scripts/verify-release.sh"
+    ],
+    "status": "external_required"
+  },
+  {
+    "id": "boxwren-070",
+    "feature": "DEVOPS-02 — Release subject gate, smoke demo, five CLI and FFI targets, GitHub release and crate publication workflow",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/69",
+    "source_doc": "SHIP_REPORT.md:2875 § DEVOPS-02 · README.md:124-130 CI/CD",
+    "tasks": [
+      "BW-034"
+    ],
+    "implementation": [
+      ".github/workflows/release.yml",
+      ".github/workflows/ci.yml",
+      ".github/workflows/python-wheels.yml",
+      "README.md",
+      "docs/HOSTED.md"
+    ],
+    "verification": [
+      "tests/release_checks.py",
+      "scripts/verify-release.sh"
+    ],
+    "status": "external_required"
+  },
+  {
+    "id": "boxwren-071",
+    "feature": "WHEEL-01 — Python 3.12 and 3.13 wheels on Linux, macOS and Windows, sdist and PyPI workflow",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/70",
+    "source_doc": "README.md:124-130 CI/CD",
+    "tasks": [
+      "BW-034"
+    ],
+    "implementation": [
+      ".github/workflows/python-wheels.yml",
+      "crates/boxwren-py/pyproject.toml",
+      ".github/workflows/ci.yml",
+      ".github/workflows/release.yml",
+      "README.md",
+      "docs/HOSTED.md"
+    ],
+    "verification": [
+      "tests/release_checks.py",
+      "scripts/verify-release.sh"
+    ],
+    "status": "external_required"
+  },
+  {
+    "id": "boxwren-072",
+    "feature": "DIST-01 — GitHub v0.2.5 binary release",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/71",
+    "source_doc": "VISION.md:66-73 Distribution · README.md:11-24 Install",
+    "tasks": [
+      "BW-008"
+    ],
+    "implementation": [
+      ".github/workflows/release.yml",
+      "web/scripts/fetch-boxwren.mjs",
+      "crates/boxwren/Cargo.toml",
+      "crates/boxwren/src/interpreters.rs",
+      "guests/interpreters/README.md",
+      "crates/boxwren/guests/micropython-wasi.wasm"
+    ],
+    "verification": [
+      "tests/package_consumer.py"
+    ],
+    "status": "external_required"
+  },
+  {
+    "id": "boxwren-073",
+    "feature": "DIST-02 — Registry listings for the Rust crate and Python package",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/72",
+    "source_doc": "README.md:11-16 Install · README.md:86-108 Python and Go",
+    "tasks": [],
+    "implementation": [
+      ".github/workflows/release.yml",
+      ".github/workflows/python-wheels.yml",
+      "Cargo.toml",
+      "crates/boxwren-py/pyproject.toml"
+    ],
+    "verification": [
+      "tests/package_consumer.py"
+    ],
+    "status": "external_required"
+  },
+  {
+    "id": "boxwren-074",
+    "feature": "DEVOPS-03 — Demo and long-running server Docker build recipes",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/73",
+    "source_doc": "SHIP_REPORT.md:2929 § DEVOPS-03 · docs/HOSTED.md:59-63 Self-host",
+    "tasks": [
+      "BW-017"
+    ],
+    "implementation": [
+      "Dockerfile",
+      "Dockerfile.server",
+      ".dockerignore",
+      "crates/boxwren-server/src/main.rs",
+      "crates/boxwren-server/src/policy.rs",
+      "docs/HOSTED.md"
+    ],
+    "verification": [
+      "tests/check_fly.sh"
+    ],
+    "status": "manual_review"
+  },
+  {
+    "id": "boxwren-075",
+    "feature": "DEVOPS-04 — Fly HTTPS, persistent volume, always-on server and health monitoring",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/74",
+    "source_doc": "SHIP_REPORT.md:2983 § DEVOPS-04 · SHIP_REPORT.md:3478-3483 Launch checklist",
+    "tasks": [
+      "BW-035"
+    ],
+    "implementation": [
+      "fly.toml",
+      "Dockerfile.server",
+      "crates/boxwren-server/src/main.rs",
+      "docs/HOSTED.md"
+    ],
+    "verification": [
+      "tests/check_fly.sh"
+    ],
+    "status": "external_required"
+  },
+  {
+    "id": "boxwren-076",
+    "feature": "DEPLOY-01 — Main-only web deployment filter",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/75",
+    "source_doc": "README.md:120-124 CI/CD",
+    "tasks": [
+      "BW-033"
+    ],
+    "implementation": [
+      "web/vercel.json",
+      "web/package.json",
+      "README.md"
+    ],
+    "verification": [
+      "web/scripts/check-deploy-ref.mjs"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-077",
+    "feature": "OPS-01 — Live hosted setup, TLS, database backup, monitoring and rollback readiness",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/76",
+    "source_doc": "SHIP_REPORT.md:3478-3483 Launch checklist",
+    "tasks": [],
+    "implementation": [
+      "docs/HOSTED.md",
+      "web/.env.example",
+      "fly.toml",
+      "web/app/healthz/route.ts",
+      "SHIP_REPORT.md"
+    ],
+    "verification": [
+      "tests/public_smoke.mjs"
+    ],
+    "status": "external_required"
+  },
+  {
+    "id": "boxwren-078",
+    "feature": "LIVE-01 — Public site, dashboard and hosted liveness available",
+    "phase": "Final phase · Delivery",
+    "source": "docs/status/project-status.json#/77",
+    "source_doc": "VISION.md:5 Home · docs/HOSTED.md:3-7 Hosted Boxwren · docs/openapi.yaml:14-24 Liveness",
+    "tasks": [
+      "BW-032",
+      "BW-036"
+    ],
+    "implementation": [
+      "web/app/healthz/route.ts",
+      "web/app/page.tsx",
+      "web/app/dashboard/page.tsx",
+      "docs/openapi.yaml",
+      "docs/HOSTED.md",
+      "docs/OPERATIONS.md"
+    ],
+    "verification": [
+      "tests/public_smoke.mjs"
+    ],
+    "status": "external_required"
+  },
+  {
+    "id": "boxwren-079",
+    "feature": "DEF-01 — Light theme",
+    "phase": "Deferred · Unscheduled",
+    "source": "docs/status/project-status.json#/78",
+    "source_doc": "SHIP_REPORT.md:82 Gaps",
+    "tasks": [
+      "BW-043"
+    ],
+    "implementation": [
+      "web/app/layout.tsx",
+      "web/app/globals.css",
+      "web/app/components/Navbar.tsx",
+      "web/app/components/HeroSandbox.tsx",
+      "web/app/components/BenchmarkChart.tsx",
+      "web/app/dashboard/page.tsx"
+    ],
+    "verification": [
+      "web/tests/e2e/base.spec.ts"
+    ],
+    "status": "local_evidence"
+  },
+  {
+    "id": "boxwren-080",
+    "feature": "DEF-02 — Password or OAuth login",
+    "phase": "Deferred · Unscheduled",
+    "source": "docs/status/project-status.json#/79",
+    "source_doc": "SHIP_REPORT.md:83 Gaps",
+    "tasks": [
+      "BW-037",
+      "BW-038",
+      "BW-041"
+    ],
+    "implementation": [
+      "web/app/privacy/page.tsx",
+      "web/lib/api.ts",
+      "crates/boxwren-server/src/main.rs",
+      "web/db/schema.sql",
+      "web/db/migrations/003_hosted_options.sql",
+      "web/.env.example"
+    ],
+    "verification": [
+      "web/tests/api/contract.test.mts",
+      "web/tests/e2e/base.spec.ts"
+    ],
+    "status": "external_required"
+  },
+  {
+    "id": "boxwren-081",
+    "feature": "DEF-03 — Email delivery",
+    "phase": "Deferred · Unscheduled",
+    "source": "docs/status/project-status.json#/80",
+    "source_doc": "SHIP_REPORT.md:84 Gaps",
+    "tasks": [
+      "BW-037",
+      "BW-039",
+      "BW-041"
+    ],
+    "implementation": [
+      "web/app/v1/accounts/route.ts",
+      "crates/boxwren-server/src/main.rs",
+      "web/package.json",
+      "web/db/schema.sql",
+      "web/db/migrations/003_hosted_options.sql",
+      "web/.env.example"
+    ],
+    "verification": [
+      "web/tests/api/contract.test.mts",
+      "web/tests/e2e/base.spec.ts"
+    ],
+    "status": "external_required"
+  },
+  {
+    "id": "boxwren-082",
+    "feature": "DEF-04 — Billing",
+    "phase": "Deferred · Unscheduled",
+    "source": "docs/status/project-status.json#/81",
+    "source_doc": "SHIP_REPORT.md:85 Gaps",
+    "tasks": [
+      "BW-037",
+      "BW-040",
+      "BW-041"
+    ],
+    "implementation": [
+      "web/db/schema.sql",
+      "crates/boxwren-server/src/db.rs",
+      "crates/boxwren-server/src/main.rs",
+      "web/db/migrations/003_hosted_options.sql",
+      "web/.env.example",
+      "web/app/v1/me/route.ts"
+    ],
+    "verification": [
+      "web/tests/api/contract.test.mts",
+      "web/tests/e2e/base.spec.ts"
+    ],
+    "status": "external_required"
+  },
+  {
+    "id": "boxwren-083",
+    "feature": "DEF-05 — Dashboard live kill",
+    "phase": "Deferred · Unscheduled",
+    "source": "docs/status/project-status.json#/82",
+    "source_doc": "SHIP_REPORT.md:86 Gaps",
+    "tasks": [
+      "BW-021",
+      "BW-042"
+    ],
+    "implementation": [
+      "web/app/dashboard/page.tsx",
+      "web/app/v1/runs/[id]/kill/route.ts",
+      "crates/boxwren-server/src/main.rs",
+      "crates/boxwren-server/src/db.rs",
+      "web/lib/api.ts",
+      "web/app/v1/me/route.ts"
+    ],
+    "verification": [
+      "web/tests/e2e/base.spec.ts",
+      "tests/check_service.py"
+    ],
+    "status": "local_evidence"
+  }
+]

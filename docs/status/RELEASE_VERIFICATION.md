@@ -81,3 +81,7 @@ This index covers all IDs from [the implementation plan](IMPLEMENTATION_PLAN.md)
 | BW-041 | `web/app/v1/options/route.ts`, `web/app/dashboard/page.tsx` | Hosted controls, recovery key and session logout exercised with browser fixtures. External redirects unverified. |
 | BW-042 | `web/app/dashboard/page.tsx`, `web/tests/e2e/base.spec.ts` | Local async execution and live cancellation reached a terminal killed report. Hosted kill returned 409. |
 | BW-043 | `web/app/layout.tsx`, `web/app/components/Navbar.tsx`, `web/app/globals.css` | Dark, light, system, persistence and signed-in contrast exercised. |
+
+## Latest release evidence
+
+[Production readiness](PRODUCTION_READINESS.md) · [Feature matrix](FEATURE_TEST_MATRIX.md) · [Release checklist](RELEASE_CHECKLIST.md)
