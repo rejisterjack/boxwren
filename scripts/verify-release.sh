@@ -27,8 +27,11 @@ if [[ -n "${BOXWREN_RETRY_FROM:-}" ]]; then
   mkdir target
   for profile in debug release; do
     mkdir "target/$profile"
-    for part in deps build .fingerprint; do
-      cp -R "$prior/$profile/$part" "target/$profile/"
+    cp -pR "$prior/$profile/build" "target/$profile/"
+    for part in deps .fingerprint; do
+      if [[ -d "$prior/$profile/$part" ]]; then
+        cp -pR "$prior/$profile/$part" "target/$profile/"
+      fi
     done
   done
   echo "Reused local Cargo build cache" > "$report/cache.log"
